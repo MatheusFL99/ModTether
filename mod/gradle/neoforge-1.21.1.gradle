@@ -1,0 +1,142 @@
+import java.time.Duration
+
+// Both patches use the same adapter sources, with separate compilation and resource expansion.
+def adapter = rootProject.file('platforms/neoforge-1.21.1/src/main')
+sourceSets.main.java.setSrcDirs([new File(adapter, 'java')])
+sourceSets.main.resources.setSrcDirs([new File(adapter, 'resources')])
+
+apply from: rootProject.file('gradle/neoforge-resources.gradle')
+
+// Only development smoke runs load the automatic shutdown hooks.
+sourceSets {
+    smoke {
+        java.srcDir rootProject.file("src/smoke/java")
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+check.dependsOn smokeClasses
+
+def diagnosticSmoke = providers.gradleProperty('diagnosticSmoke').isPresent()
+def installSmoke = providers.gradleProperty('installSmoke').isPresent()
+def serversSmoke = providers.gradleProperty('serversSmoke').orNull
+if (serversSmoke != null && !['pt_br', 'en_us'].contains(serversSmoke)) {
+    throw new GradleException('serversSmoke requires pt_br or en_us')
+}
+def managerSmoke = providers.gradleProperty('managerSmoke').isPresent()
+def sourcesSmoke = providers.gradleProperty('sourcesSmoke').isPresent()
+def profilesSmoke = providers.gradleProperty('profilesSmoke').orNull
+if (profilesSmoke != null && !['create', 'verify', 'disable', 'enable', 'check', 'transfer', 'migration'].contains(profilesSmoke)) {
+    throw new GradleException('profilesSmoke requires create, verify, disable, enable, check, transfer or migration')
+}
+def batchSmoke = providers.gradleProperty('batchSmoke').isPresent()
+def localModsSmoke = providers.gradleProperty('localModsSmoke').orNull
+if (serversSmoke != null && (installSmoke || diagnosticSmoke || batchSmoke || managerSmoke || localModsSmoke != null)) {
+    throw new GradleException('Run serversSmoke separately from other smoke scenarios')
+}
+if (localModsSmoke != null && !['disable', 'enable', 'remove', 'verify'].contains(localModsSmoke)) {
+    throw new GradleException('localModsSmoke requires disable, enable, remove or verify')
+}
+def smokeRun = diagnosticSmoke || installSmoke || serversSmoke != null || managerSmoke || batchSmoke || localModsSmoke != null || providers.gradleProperty('smoke').isPresent()
+if (sourcesSmoke && smokeRun) throw new GradleException('Run sourcesSmoke separately')
+smokeRun = smokeRun || sourcesSmoke
+if (profilesSmoke != null && smokeRun) throw new GradleException('Run profilesSmoke separately')
+smokeRun = smokeRun || profilesSmoke != null
+def createServer = installSmoke || serversSmoke != null
+def baseline = project.name == 'neoforge-1.21.1'
+def labRoot = rootProject.file(baseline ? '../build' : "../build/${project.name}")
+def labFile = { String relative -> new File(labRoot, relative) }
+def serverDirectory = labFile(createServer ? 'f0/server' : 'f1/server')
+
+neoForge {
+    version = platformSpec.loaderVersion
+    runs {
+        client {
+            client()
+            gameDirectory = labFile(batchSmoke ? 'f4-batch/client' : localModsSmoke != null ? 'f4-local/client' : managerSmoke ? 'f4/client' : installSmoke ? 'f3/client' : diagnosticSmoke ? 'f2/client' : 'f1/client')
+            if (serversSmoke != null) {
+                gameDirectory = labFile("f4-servers/${serversSmoke}")
+                systemProperty 'mcmoddownloader.serversSmoke', serversSmoke
+                systemProperty 'mcmoddownloader.serversLab', labFile('f4-servers').absolutePath
+            }
+            if (batchSmoke) systemProperty 'mcmoddownloader.batchSmoke', 'true'
+            if (profilesSmoke != null) {
+                def lab = profilesSmoke in ['transfer', 'migration'] ? "f6-${profilesSmoke}" :
+                        profilesSmoke in ['disable', 'enable', 'check'] ? 'f6-switch' : 'f6'
+                gameDirectory = labFile("${lab}/client")
+                systemProperty 'mcmoddownloader.profilesSmoke', profilesSmoke
+                environment 'CURSEFORGE_API_KEY', 'fixture-only'
+            }
+            if (sourcesSmoke) {
+                gameDirectory = labFile('f5/client')
+                systemProperty 'mcmoddownloader.sourcesSmoke', 'true'
+            }
+            if (localModsSmoke != null) systemProperty 'mcmoddownloader.localModsSmoke', localModsSmoke
+            if (managerSmoke) systemProperty 'mcmoddownloader.managerSmoke', 'true'
+            if (installSmoke) systemProperty 'mcmoddownloader.installSmoke', 'true'
+            if (diagnosticSmoke) systemProperty 'mcmoddownloader.diagnosticSmoke', 'true'
+            if (providers.gradleProperty('diagnosticSmoke').orNull in ['controls', 'serverControls']) {
+                systemProperty 'mcmoddownloader.controls', 'true'
+            }
+            if (providers.gradleProperty('diagnosticSmoke').orNull == 'serverControls') {
+                gameDirectory = labFile('f4-servers/controls')
+                systemProperty 'mcmoddownloader.serverControls', 'true'
+            }
+        }
+        server {
+            server()
+            gameDirectory = serverDirectory
+            programArgument '--nogui'
+            if (serversSmoke != null) {
+                programArguments.addAll('--world', 'f4-world')
+                systemProperty 'mcmoddownloader.serversSmoke', serversSmoke
+            }
+            if (installSmoke) {
+                programArguments.addAll('--world', 'f3-world')
+                systemProperty 'mcmoddownloader.installSmoke', 'true'
+            }
+            if (diagnosticSmoke) {
+                programArguments.addAll('--world', 'f2-world')
+                systemProperty 'mcmoddownloader.diagnosticSmoke', 'true'
+            }
+        }
+    }
+    mods {
+        mcmoddownloader {
+            sourceSet sourceSets.main
+            sourceSet project(":core").sourceSets.main
+            sourceSet project(":common").sourceSets.main
+            if (smokeRun) {
+                sourceSet sourceSets.smoke
+            }
+        }
+    }
+}
+
+if (smokeRun) {
+    ['runServer', 'runClient'].each { run ->
+        tasks.named(run) {
+            dependsOn smokeClasses
+            timeout = Duration.ofMinutes(serversSmoke != null && run == 'runServer' ? 9 : 5)
+        }
+    }
+}
+
+// Keep existing unqualified laboratory commands on the baseline only.
+if (!baseline) {
+    ['runServer', 'runClient'].each { run ->
+        tasks.named(run) {
+            onlyIf { gradle.startParameter.taskNames.any { it == path || it == path.substring(1) } }
+        }
+    }
+}
+
+tasks.named('runServer') {
+    doFirst {
+        def settings = new Properties()
+        new File(serverDirectory, 'server.properties').withReader('UTF-8') { settings.load(it) }
+        if (settings['server-ip'] != '127.0.0.1' || settings['server-port'] != (createServer ? '25585' : '25586') ||
+                settings['enable-rcon'] != 'false' || settings['enable-query'] != 'false') {
+            throw new GradleException('Development server requires the lab loopback address with RCON and query disabled')
+        }
+    }
+}

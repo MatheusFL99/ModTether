@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "mcmoddownloader",
+  "name": "MC Mod Downloader",
+  "version": "${modVersion}",
+  "environment": "*",
+  "entrypoints": {
+    "client": ["dev.mcmoddownloader.client.DownloaderClient"],
+    "server": ["dev.mcmoddownloader.server.DownloaderServer"]
+  },
+  "mixins": ["mcmoddownloader.mixins.json"],
+  "depends": {
+    "minecraft": "=${minecraft}",
+    "fabricloader": "=${loaderVersion}",
+    "java": ">=${targetJava}"
+  }
+}

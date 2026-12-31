@@ -1,0 +1,35 @@
+{
+  "include": [
+    {
+      "id": "neoforge-1.21.1",
+      "minecraft": "1.21.1",
+      "loader": "neoforge",
+      "loaderVersion": "21.1.269",
+      "java": 21,
+      "fml": "4"
+    },
+    {
+      "id": "neoforge-1.21.1-268",
+      "minecraft": "1.21.1",
+      "loader": "neoforge",
+      "loaderVersion": "21.1.268",
+      "java": 21,
+      "fml": "4"
+    },
+    {
+      "id": "neoforge-26.1.2",
+      "minecraft": "26.1.2",
+      "loader": "neoforge",
+      "loaderVersion": "26.1.2.130",
+      "java": 25,
+      "fml": "11"
+    },
+    {
+      "id": "fabric-1.21.1",
+      "minecraft": "1.21.1",
+      "loader": "fabric",
+      "loaderVersion": "0.20.1",
+      "java": 21
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+import java.time.Duration
+
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+
+apply from: rootProject.file('gradle/neoforge-resources.gradle')
+
+def adapter = rootProject.file('platforms/neoforge-1.21.1/src/main')
+def sharedJava = new File(adapter, 'java')
+sourceSets.main.java {
+    srcDir sharedJava
+    exclude { entry ->
+        entry.file.toPath().startsWith(sharedJava.toPath()) &&
+            entry.name in ['PlatformScreen.java', 'StatusResponseMixin.java']
+    }
+}
+sourceSets.main.resources.srcDir new File(adapter, 'resources')
+sourceSets {
+    probe {
+        compileClasspath += sourceSets.main.compileClasspath
+    }
+    smoke {
+        java.srcDir rootProject.file('src/acceptance/java')
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+check.dependsOn smokeClasses, probeClasses
+
+// A separate local observer exercises the release JAR in a real launcher.
+tasks.register('launcherProbe', Jar) {
+    from sourceSets.probe.output
+    destinationDirectory = layout.buildDirectory.dir('acceptance')
+    archiveFileName = 'mcmoddownloader-lab-probe.jar'
+}
+
+def scenario = providers.gradleProperty('acceptance').orNull
+if (scenario != null && !(scenario in ['server', 'install', 'upgrade', 'ui-pt_br', 'ui-en_us'])) {
+    throw new GradleException('Invalid 26.1.2 acceptance scenario')
+}
+def lab = rootProject.file("../build/${project.name}/${scenario ? 'accept' : 'f1'}")
+def smokeRun = scenario != null || providers.gradleProperty('smoke').isPresent()
+neoForge {
+    version = platformSpec.loaderVersion
+    runs {
+        client {
+            client()
+            gameDirectory = new File(lab, scenario?.startsWith('ui-') ? scenario : 'client')
+            if (scenario) {
+                systemProperty 'mcmoddownloader.acceptance', scenario
+                systemProperty 'mcmoddownloader.downloadVersion', scenario == 'install' ? '5jKeKXwB' : 'Pr1h4azo'
+            }
+        }
+        server {
+            server()
+            gameDirectory = new File(lab, 'server')
+            if (scenario) systemProperty 'mcmoddownloader.acceptance', scenario
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        mcmoddownloader {
+            sourceSet sourceSets.main
+            sourceSet project(':core').sourceSets.main
+            sourceSet project(':common').sourceSets.main
+            if (smokeRun) sourceSet sourceSets.smoke
+        }
+    }
+}
+
+['runClient', 'runServer'].each { run ->
+    tasks.named(run) {
+        onlyIf { gradle.startParameter.taskNames.any { it == path || it == path.substring(1) } }
+        if (smokeRun) {
+            dependsOn smokeClasses
+            timeout = Duration.ofMinutes(run == 'runServer' && scenario ? 30 : 5)
+            doFirst {
+                if (scenario && (scenario == 'server') != (run == 'runServer')) {
+                    throw new GradleException('Wrong acceptance task for this scenario')
+                }
+            }
+        }
+    }
+}
+tasks.named('runServer') {
+    doFirst {
+        def settings = new Properties()
+        new File(lab, 'server/server.properties').withReader('UTF-8') { settings.load(it) }
+        if (settings['server-ip'] != '127.0.0.1' || settings['server-port'] != (scenario ? '25587' : '25586') ||
+                settings['enable-rcon'] != 'false' || settings['enable-query'] != 'false') {
+            throw new GradleException('Development server requires the lab loopback address with RCON and query disabled')
+        }
+    }
+}

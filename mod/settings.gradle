@@ -1,0 +1,37 @@
+pluginManagement {
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/'; content { includeGroupByRegex 'net[.]fabricmc.*'; includeGroup 'fabric-loom' } }
+        gradlePluginPortal()
+        maven { url = 'https://maven.neoforged.net/releases' }
+    }
+}
+
+rootProject.name = 'mc-mod-downloader'
+
+include 'core', 'common'
+
+// This is the same allowlist consumed by the CI matrix. Proposals live only in the roadmap.
+def matrix = new groovy.json.JsonSlurper().parse(file('targets.json'))
+if (!(matrix instanceof Map) || matrix.keySet() != ['include'] as Set ||
+        !(matrix.include instanceof List) || !(matrix.include.size() in 1..16)) {
+    throw new GradleException('Expected 1 to 16 enabled targets')
+}
+def targets = [:]
+def coordinates = [] as Set
+matrix.include.each { row ->
+    if (!(row instanceof Map) || !(row.loader in ['fabric', 'neoforge']) ||
+            row.keySet() != (['id', 'minecraft', 'loader', 'loaderVersion', 'java'] + (row.loader == 'neoforge' ? ['fml'] : [])) as Set ||
+            !(row.java instanceof Integer) || !(row.java in 17..99) ||
+            !(row.loader instanceof String && row.loader ==~ /[a-z][a-z0-9-]{0,31}/) ||
+            !(row.id instanceof String && row.id ==~ /[a-z][a-z0-9.-]{0,63}/) ||
+            !(['minecraft', 'loaderVersion'] + (row.loader == 'neoforge' ? ['fml'] : [])).every { row[it] instanceof String && row[it] ==~ /[0-9][A-Za-z0-9._+-]{0,95}/ } ||
+            targets.containsKey(row.id) || !coordinates.add([row.minecraft, row.loader, row.loaderVersion])) {
+        throw new GradleException('Invalid or duplicate platform target')
+    }
+    def directory = file("platforms/${row.id}")
+    if (!new File(directory, 'build.gradle').isFile()) throw new GradleException("Missing module: ${row.id}")
+    include row.id
+    project(":${row.id}").projectDir = directory
+    targets[row.id] = row
+}
+gradle.ext.platformTargets = targets

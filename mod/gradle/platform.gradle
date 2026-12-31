@@ -1,0 +1,125 @@
+import java.util.zip.ZipFile
+
+ext.platformSpec = gradle.ext.platformTargets[project.name]
+def spec = platformSpec
+java.toolchain.languageVersion = JavaLanguageVersion.of(spec.java)
+
+def shared = [project(':core'), project(':common')]
+shared.each { evaluationDependsOn(it.path) }
+
+dependencies {
+    // Shared classes join the mod's source sets in development and its single JAR in production.
+    compileOnly project(':common')
+    testCompileOnly project(':common')
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.12.2'
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+    testImplementation 'com.electronwill.night-config:toml:3.8.3'
+    testImplementation 'org.apache.maven:maven-artifact:3.8.5'
+    testImplementation 'org.apache.commons:commons-lang3:3.14.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.12.2'
+}
+
+def fabric = spec.loader == 'fabric'
+tasks.named('jar', Jar) {
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    shared.each { module ->
+        from(module.sourceSets.main.output) {
+            exclude(fabric ? '**/NeoForgeMetadata*.class' : '**/FabricMetadata*.class')
+        }
+    }
+}
+def artifact = tasks.named(fabric ? 'remapJar' : 'jar') {
+    archiveBaseName = rootProject.name
+    archiveClassifier = "mc${spec.minecraft}-${spec.loader}-${spec.loaderVersion}"
+}
+
+// Exercise the distributable itself. Development class directories must not mask missing entries.
+if (!fabric) sourceSets.test.java.srcDir rootProject.file('src/test/java')
+def suite = tasks.named('test', Test) {
+    useJUnitPlatform()
+    workingDir rootProject.projectDir
+    classpath = files(sourceSets.test.output, artifact.flatMap { it.archiveFile }, configurations.testRuntimeClasspath)
+    systemProperty 'matrix.minecraft', spec.minecraft
+    systemProperty 'matrix.loader', spec.loader
+    systemProperty 'matrix.loaderVersion', spec.loaderVersion
+    systemProperty 'matrix.java', spec.java
+    if (!fabric) systemProperty 'matrix.fml', spec.fml
+}
+
+def verifyJar = tasks.register('verifyPlatformJar') {
+    group = 'verification'
+    description = 'Verify the assembled platform JAR and reject leaked test classes or bundled runtime libraries.'
+    dependsOn artifact
+    def archive = artifact.flatMap { it.archiveFile }
+    inputs.file(archive)
+    inputs.properties(spec)
+    doLast {
+        def file = archive.get().asFile
+        new ZipFile(file).withCloseable { zip ->
+            def names = zip.entries().findAll { !it.directory }.collect { it.name }
+            def required = [
+                'dev/mcmoddownloader/core/PlatformInfo.class',
+                'dev/mcmoddownloader/protocol/StatusQuery.class',
+                'dev/mcmoddownloader/install/Swap.class',
+                'dev/mcmoddownloader/install/Installation.class',
+                'dev/mcmoddownloader/client/DownloaderClient.class',
+                'dev/mcmoddownloader/client/PlatformScreen.class',
+                'dev/mcmoddownloader/mixin/JoinMultiplayerMixin.class',
+                'dev/mcmoddownloader/mixin/StatusResponseMixin.class',
+                'dev/mcmoddownloader/server/DownloaderServer.class',
+                'mcmoddownloader-platform.properties',
+                'mcmoddownloader.mixins.json',
+                'assets/mcmoddownloader/lang/pt_br.json',
+                'assets/mcmoddownloader/lang/en_us.json'
+            ]
+            if (spec.loader == 'neoforge') required.addAll(['META-INF/neoforge.mods.toml',
+                    'dev/mcmoddownloader/NeoForgeAdapter.class', 'dev/mcmoddownloader/install/NeoForgeMetadata.class'])
+            if (fabric) required.addAll(['fabric.mod.json', 'dev/mcmoddownloader/FabricAdapter.class',
+                    'dev/mcmoddownloader/install/FabricMetadata.class'])
+            if (fabric) required.addAll(['ClientLanguageMixin', 'TitleScreenMixin', 'ClientTickMixin', 'DedicatedServerMixin'].collect {
+                "dev/mcmoddownloader/mixin/${it}.class".toString()
+            })
+            def missing = required - names
+            if (missing) throw new GradleException("Incomplete JAR: ${missing}")
+            def unexpected = names.findAll {
+                it == (fabric ? 'META-INF/neoforge.mods.toml' : 'fabric.mod.json') ||
+                    it.contains(fabric ? '/NeoForgeMetadata' : '/FabricMetadata') ||
+                    it.endsWith('.jar') || it.endsWith('.class') && (!it.startsWith('dev/mcmoddownloader/') ||
+                    it.contains('/smoke/') || it ==~ /.*(Test|Smoke)(\$.*)?\.class/)
+            }
+            if (unexpected || names.toSet().size() != names.size()) {
+                throw new GradleException("Unexpected or repeated JAR entries: ${unexpected}")
+            }
+            // Java 21 shared code must stay usable on both generations of Minecraft.
+            required.findAll { it.endsWith('.class') }.each { name ->
+                def sharedClass = name ==~ /dev\/mcmoddownloader\/(core|protocol|install)\/.+/
+                def release = sharedClass ? 21 : spec.java
+                new DataInputStream(zip.getInputStream(zip.getEntry(name))).withCloseable { input ->
+                    if (input.readInt() != (int) 0xCAFEBABE) throw new GradleException("Invalid class: ${name}")
+                    input.readUnsignedShort() // minor
+                    if (input.readUnsignedShort() != 44 + release) {
+                        throw new GradleException("Expected Java ${release} bytecode in ${name}")
+                    }
+                }
+            }
+            def actual = new Properties()
+            zip.getInputStream(zip.getEntry('mcmoddownloader-platform.properties')).withCloseable { actual.load(it) }
+            [minecraft: spec.minecraft, loader: spec.loader, loaderVersion: spec.loaderVersion,
+             javaVersion: spec.java.toString(), fmlVersion: spec.fml].each { key, value ->
+                if (actual[key] != value) throw new GradleException("Incorrect packaged ${key}: ${actual[key]}")
+            }
+            logger.lifecycle("Verified standalone artifact: {}", file.name)
+        }
+    }
+}
+
+tasks.register('verifyPlatform') {
+    group = 'verification'
+    description = "Run tests and verify the distribution for ${spec.id}."
+    dependsOn 'check', verifyJar
+    doLast {
+        if (suite.get().state.noSource || suite.get().state.skipMessage == 'SKIPPED') {
+            throw new GradleException("No test suite executed for ${spec.id}")
+        }
+    }
+}

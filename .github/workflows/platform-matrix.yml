@@ -1,0 +1,131 @@
+name: Platform matrix
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'mod/**'
+      - '.github/workflows/platform-matrix.yml'
+  pull_request:
+    paths:
+      - 'mod/**'
+      - '.github/workflows/platform-matrix.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-matrix-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  targets:
+    name: Read enabled targets
+    runs-on: windows-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: targets
+        name: Validate target definitions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $definitions = Get-Content -LiteralPath 'mod/targets.json' -Raw | ConvertFrom-Json -AsHashtable
+          if ($definitions -isnot [System.Collections.IDictionary] -or
+              @(Compare-Object @($definitions.Keys) @('include') -CaseSensitive).Count -ne 0 -or
+              $definitions.include -isnot [array] -or
+              $definitions.include.Count -lt 1 -or $definitions.include.Count -gt 16) {
+            throw 'Expected an include array containing 1 to 16 enabled targets.'
+          }
+          $ids = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+          $coordinates = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+          foreach ($target in $definitions.include) {
+            $fields = @('id', 'minecraft', 'loader', 'loaderVersion', 'java')
+            $versions = @('minecraft', 'loaderVersion')
+            if ($target.loader -ceq 'neoforge') {
+              $fields += 'fml'
+              $versions += 'fml'
+            } elseif ($target.loader -cne 'fabric') {
+              throw 'Unsupported loader.'
+            }
+            if ($target -isnot [System.Collections.IDictionary] -or
+                @(Compare-Object @($target.Keys) $fields -CaseSensitive).Count -ne 0) {
+              throw 'A target has missing or unknown fields.'
+            }
+            if ($target.id -isnot [string] -or $target.id -cnotmatch '^[a-z][a-z0-9.-]{0,63}\z' -or
+                !$ids.Add($target.id)) {
+              throw 'Target IDs must be unique lowercase Gradle project names.'
+            }
+            if ($target.loader -isnot [string] -or $target.loader -cnotmatch '^[a-z][a-z0-9-]{0,31}\z' -or
+                ($target.java -isnot [long] -and $target.java -isnot [int]) -or
+                $target.java -lt 17 -or $target.java -gt 99) {
+              throw 'Invalid loader or Java version.'
+            }
+            foreach ($field in $versions) {
+              if ($target[$field] -isnot [string] -or $target[$field] -cnotmatch '^[0-9][A-Za-z0-9._+-]{0,95}\z') {
+                throw "Invalid version field $field."
+              }
+            }
+            if (!$coordinates.Add("$($target.minecraft):$($target.loader):$($target.loaderVersion)")) {
+              throw 'Duplicate Minecraft and loader combination.'
+            }
+          }
+          $matrix = $definitions | ConvertTo-Json -Depth 5 -Compress
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "matrix=$matrix" -Encoding utf8
+
+  verify:
+    name: Verify Minecraft ${{ matrix.minecraft }} / ${{ matrix.loader }} ${{ matrix.loaderVersion }}
+    needs: targets
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    env:
+      TARGET_ID: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Provide Java 21 for shared modules
+        if: matrix.java != 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: gradle
+          cache-dependency-path: |
+            mod/**/*.gradle*
+            mod/gradle/wrapper/gradle-wrapper.properties
+            mod/targets.json
+      - name: Build, test and verify platform artifact
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./mod/gradlew.bat -p mod --no-daemon --console=plain ":${env:TARGET_ID}:verifyPlatform"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Retain test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-${{ matrix.id }}
+          path: |
+            mod/platforms/${{ matrix.id }}/build/reports/tests/test/**
+            mod/platforms/${{ matrix.id }}/build/test-results/test/**
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retain platform JAR
+        uses: actions/upload-artifact@v7
+        with:
+          name: mc-mod-downloader-${{ matrix.id }}
+          path: mod/platforms/${{ matrix.id }}/build/libs/*-mc${{ matrix.minecraft }}-${{ matrix.loader }}-${{ matrix.loaderVersion }}.jar
+          if-no-files-found: error
+          retention-days: 14

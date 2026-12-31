@@ -1,0 +1,53 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = '21.1.269'
+    runs {
+        server {
+            server()
+            gameDirectory = file('../build/f0/server')
+            programArgument '--nogui'
+            systemProperty 'f0.mode', providers.gradleProperty('control').isPresent() ? 'control' : 'publish'
+        }
+        client {
+            client()
+            gameDirectory = file('../build/f0/client')
+            programArguments.addAll('--quickPlayMultiplayer', '127.0.0.1:25585')
+            systemProperty 'f0.mode', 'client'
+        }
+    }
+    mods {
+        f0probe { sourceSet sourceSets.main }
+    }
+}
+
+sourceSets {
+    probe {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += compileClasspath
+    }
+}
+
+tasks.register('probeTest', JavaExec) {
+    dependsOn probeClasses
+    classpath = sourceSets.probe.runtimeClasspath
+    mainClass = 'f0.ProbeTest'
+}
+check.dependsOn probeTest
+
+// A missing server.properties would let the development server listen on all interfaces.
+tasks.named('runServer') {
+    doFirst {
+        def config = new Properties()
+        file('../build/f0/server/server.properties').withInputStream { config.load(it) }
+        if (config['server-ip'] != '127.0.0.1' || config['server-port'] != '25585' ||
+                config['enable-rcon'] != 'false' || config['enable-query'] != 'false') {
+            throw new GradleException('F0 requires an isolated loopback server on 127.0.0.1:25585')
+        }
+    }
+}

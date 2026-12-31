@@ -1,0 +1,33 @@
+# Local-only credentials and overrides
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+**/credentials.local.json
+AGENTS.override.md
+.vscode/launch.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Dependency/build caches (keep manifests and lockfiles)
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.gradle/
+build/
+dist/
+out/
+coverage/
+
+# Project-local download/cache and logs
+/downloads/
+/cache/
+/tmp/
+/logs/
+*.log
+*.part

@@ -1,0 +1,24 @@
+plugins { id 'base' }
+
+allprojects {
+    group = 'dev.mcmoddownloader'
+    version = '0.1.0-dev'
+}
+
+subprojects {
+    repositories { mavenCentral() }
+}
+
+def targets = gradle.ext.platformTargets
+tasks.register('testMatrix') {
+    group = 'verification'
+    description = 'Run the shared regression suite and check the standalone JAR for each enabled target.'
+    dependsOn targets.keySet().collect { ":${it}:verifyPlatform" }
+    doLast {
+        targets.each { id, row ->
+            logger.lifecycle("Verified {} | Minecraft {} | {} {} | Java {}", id, row.minecraft, row.loader, row.loaderVersion, row.java)
+        }
+    }
+}
+
+tasks.named('check') { dependsOn 'testMatrix' }

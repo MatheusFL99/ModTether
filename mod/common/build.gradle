@@ -1,0 +1,16 @@
+plugins { id 'java-library' }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    maven { url = 'https://maven.fabricmc.net/'; content { includeGroup 'net.fabricmc' } }
+}
+
+dependencies {
+    compileOnly "net.fabricmc:fabric-loader:${gradle.ext.platformTargets['fabric-1.21.1'].loaderVersion}"
+    api project(':core')
+    // These libraries are supplied by the game and loader.
+    compileOnly 'com.google.code.gson:gson:2.10.1'
+    compileOnly 'com.electronwill.night-config:toml:3.8.3'
+    compileOnly 'org.apache.maven:maven-artifact:3.8.5'
+}

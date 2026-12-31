@@ -1,0 +1,59 @@
+plugins {
+    id 'fabric-loom' version '1.14.10'
+}
+
+apply from: rootProject.file('gradle/platform.gradle')
+def target = platformSpec
+if (target.loader != 'fabric') throw new GradleException("Expected Fabric target")
+
+// Keep unqualified development launches on the original NeoForge project.
+['runClient', 'runServer'].each { run ->
+    tasks.named(run) {
+        onlyIf { gradle.startParameter.taskNames.any { it == path || it == path.substring(1) } }
+    }
+}
+def shared = rootProject.file('platforms/neoforge-1.21.1/src/main')
+sourceSets.main.java {
+    srcDir new File(shared, 'java')
+    exclude { entry ->
+        entry.file.toPath().startsWith(shared.toPath()) && entry.name in [
+            'LoadedMods.java', 'NeoForgeAdapter.java', 'DownloaderClient.java',
+            'DownloaderServer.java', 'StatusResponseMixin.java']
+    }
+}
+processResources {
+    from(new File(shared, 'resources')) { include 'assets/**' }
+    def values = [modVersion: project.version, minecraft: target.minecraft,
+                  loaderVersion: target.loaderVersion, targetJava: target.java]
+    inputs.properties(values)
+    filesMatching(['fabric.mod.json', 'mcmoddownloader-platform.properties']) { expand(values) }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${target.minecraft}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${target.loaderVersion}"
+}
+
+// Reuse loader-neutral regression cases alongside the Fabric suite.
+sourceSets.test.java.srcDir(rootProject.file('src/test/java'))
+sourceSets.test.java.include '**/Fabric*Test.java', '**/Swap*Test.java', '**/DownloadQueueTest.java',
+        '**/ModInventoryTest.java', '**/StatusExtensionTest.java', '**/StatusQueryTest.java'
+
+sourceSets {
+    probe {
+        java.srcDir rootProject.file('src/acceptance/java')
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+check.dependsOn probeClasses
+def probeJar = tasks.register('probeJar', Jar) {
+    from sourceSets.probe.output
+    destinationDirectory = layout.buildDirectory.dir('acceptance')
+    archiveFileName = 'probe-dev.jar'
+}
+tasks.register('launcherProbe', net.fabricmc.loom.task.RemapJarTask) {
+    inputFile = probeJar.flatMap { it.archiveFile }
+    destinationDirectory = layout.buildDirectory.dir('acceptance')
+    archiveFileName = 'mcmoddownloader-fabric-probe.jar'
+}

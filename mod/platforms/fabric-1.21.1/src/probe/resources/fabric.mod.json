@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "downloaderlab",
+  "name": "Fabric client laboratory",
+  "version": "1.0.0",
+  "environment": "client",
+  "mixins": ["downloaderlab.mixins.json"],
+  "depends": {"mcmoddownloader": "*", "minecraft": "1.21.1"}
+}

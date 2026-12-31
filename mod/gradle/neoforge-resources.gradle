@@ -1,0 +1,11 @@
+apply from: rootProject.file('gradle/platform.gradle')
+
+if (platformSpec.loader != 'neoforge') throw new GradleException("Unsupported loader for ${project.path}")
+
+processResources {
+    def metadata = [modVersion: project.version, minecraftVersion: platformSpec.minecraft, neoForgeVersion: platformSpec.loaderVersion,
+                    fmlVersion: platformSpec.fml, targetJava: platformSpec.java, loaderId: platformSpec.loader]
+    inputs.properties(metadata)
+    filesMatching('mcmoddownloader.mixins.json') { expand(metadata) }
+    filesMatching(['META-INF/neoforge.mods.toml', 'mcmoddownloader-platform.properties']) { expand(metadata) }
+}

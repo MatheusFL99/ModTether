@@ -1,0 +1,12 @@
+license="All Rights Reserved"
+
+[[mods]]
+modId="downloaderlab"
+version="1.0"
+displayName="MC Mod Downloader - local acceptance probe"
+
+[[dependencies.downloaderlab]]
+modId="mcmoddownloader"
+type="required"
+versionRange="[0.1.0-dev]"
+side="CLIENT"
