@@ -1,7 +1,11 @@
 {
   "schemaVersion": 1,
   "id": "mcmoddownloader",
-  "name": "MC Mod Downloader",
+  "name": "ModTether",
+  "description": "In-game mod manager and server mod synchronizer.",
+  "authors": ["Matheus Lima"],
+  "license": "All Rights Reserved",
+  "contact": {"homepage": "https://github.com/MatheusFL99/ModTether", "issues": "https://github.com/MatheusFL99/ModTether/issues"},
   "version": "${modVersion}",
   "environment": "*",
   "entrypoints": {

@@ -22,7 +22,7 @@ public final class DownloaderServer implements DedicatedServerModInitializer {
 
     public static void started() {
         var inventory = LoadedMods.snapshot();
-        LOG.info("MC Mod Downloader {} dedicated server started, {} loaded mods",
+        LOG.info("ModTether {} dedicated server started, {} loaded mods",
                 inventory.versionOf(LoadedMods.MOD_ID).orElseThrow(), inventory.versions().size());
         var config = LoadedMods.configDirectory().resolve("mcmoddownloader.properties");
         var rules = new Properties();

@@ -6,7 +6,7 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'mc-mod-downloader'
+rootProject.name = 'modtether'
 
 include 'core', 'common'
 

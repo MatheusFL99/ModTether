@@ -108,6 +108,19 @@ def verifyJar = tasks.register('verifyPlatformJar') {
              javaVersion: spec.java.toString(), fmlVersion: spec.fml].each { key, value ->
                 if (actual[key] != value) throw new GradleException("Incorrect packaged ${key}: ${actual[key]}")
             }
+            def expectedName = "modtether-${project.version}-mc${spec.minecraft}-${spec.loader}-${spec.loaderVersion}.jar"
+            if (file.name != expectedName) throw new GradleException("Wrong release filename: ${file.name}")
+            if (fabric) {
+                def metadata = new groovy.json.JsonSlurper().parse(zip.getInputStream(zip.getEntry('fabric.mod.json')))
+                if (metadata.id != 'mcmoddownloader' || metadata.name != 'ModTether' || metadata.version != project.version.toString()) {
+                    throw new GradleException("Incorrect Fabric release metadata")
+                }
+            } else {
+                def metadata = zip.getInputStream(zip.getEntry('META-INF/neoforge.mods.toml')).getText('UTF-8')
+                if (!metadata.contains('modId="mcmoddownloader"') || !metadata.contains('displayName="ModTether"') || !metadata.contains("version=\"${project.version}\"")) {
+                    throw new GradleException("Incorrect NeoForge release metadata")
+                }
+            }
             logger.lifecycle("Verified standalone artifact: {}", file.name)
         }
     }

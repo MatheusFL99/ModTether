@@ -1,4 +1,4 @@
-# MC Mod Downloader · Diagnóstico e instalação
+# ModTether · Diagnóstico e instalação
 
 O projeto Gradle em `mod/` é independente da [prova F0](../poc/README.md). Escolha **somente o JAR da combinação exata de Minecraft, loader e versão do loader**. Minecraft 1.21.1 usa Java 21. Minecraft 26.1.2 usa Java 25 e passou pela [homologação funcional local](../docs/fase-6.md#homologação-funcional-local). Cada arquivo serve para o cliente e o servidor dedicado do mesmo patch. Perfis e manifestos continuam exigindo correspondência exata.
 
@@ -107,7 +107,7 @@ Na raiz da instância, com Java 21 e a versão correspondente do mod, use PowerS
 
 ```powershell
 # Ajuste o nome conforme o JAR instalado na instância.
-$jar = 'mods/mc-mod-downloader-0.1.0-dev-mc1.21.1-neoforge-21.1.269.jar'
+$jar = 'mods/modtether-0.1.0-beta.1-mc1.21.1-neoforge-21.1.269.jar'
 java -cp $jar dev.mcmoddownloader.install.Swap status .
 java -cp $jar dev.mcmoddownloader.install.Swap recover .
 java -cp $jar dev.mcmoddownloader.install.Swap rollback .
@@ -141,10 +141,10 @@ O build inclui a [matriz de alvos habilitados](targets.json). Para executar apen
 
 | Loader | ID do módulo | Arquivo em `mod/platforms/<id>/build/libs/` |
 | --- | --- | --- |
-| NeoForge 21.1.269 | `neoforge-1.21.1` | `mc-mod-downloader-0.1.0-dev-mc1.21.1-neoforge-21.1.269.jar` |
-| NeoForge 21.1.268 | `neoforge-1.21.1-268` | `mc-mod-downloader-0.1.0-dev-mc1.21.1-neoforge-21.1.268.jar` |
-| NeoForge 26.1.2.130 | `neoforge-26.1.2` | `mc-mod-downloader-0.1.0-dev-mc26.1.2-neoforge-26.1.2.130.jar` |
-| Fabric 0.20.1 | `fabric-1.21.1` | `mc-mod-downloader-0.1.0-dev-mc1.21.1-fabric-0.20.1.jar` |
+| NeoForge 21.1.269 | `neoforge-1.21.1` | `modtether-0.1.0-beta.1-mc1.21.1-neoforge-21.1.269.jar` |
+| NeoForge 21.1.268 | `neoforge-1.21.1-268` | `modtether-0.1.0-beta.1-mc1.21.1-neoforge-21.1.268.jar` |
+| NeoForge 26.1.2.130 | `neoforge-26.1.2` | `modtether-0.1.0-beta.1-mc26.1.2-neoforge-26.1.2.130.jar` |
+| Fabric 0.20.1 | `fabric-1.21.1` | `modtether-0.1.0-beta.1-mc1.21.1-fabric-0.20.1.jar` |
 
 Para Fabric, instale o arquivo de `build/libs` gerado por `remapJar` na pasta `mods` de ambos os lados. Os artefatos de desenvolvimento e do laboratório ficam fora da distribuição. Confira os [limites do leitor](../docs/fase-6.md#f66--fabric-em-1211) e a [homologação com Lithium](../docs/fase-6.md#homologação-funcional-do-fabric). O JAR inclui traduções em pt-BR e en-US mesmo sem Fabric API.
 

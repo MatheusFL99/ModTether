@@ -38,7 +38,7 @@ public final class LauncherProbe {
         if (stage == 0 && client.screen instanceof TitleScreen title) {
             check("minecraft", "26.1.2");
             check("neoforge", "26.1.2.130");
-            check("mcmoddownloader", "0.1.0-dev");
+            check("mcmoddownloader", ModList.get().getModContainerById("downloaderlab").orElseThrow().getModInfo().getVersion().toString());
             check("jade", "26.1.12+neoforge");
             var button = title.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
                     .filter(b -> b.getMessage().equals(Component.translatable("mcmoddownloader.manager.open")))

@@ -2,7 +2,8 @@ param([string]$Lab = "$PSScriptRoot/../build/f66accept")
 
 $ErrorActionPreference = 'Stop'
 $Lab = (Resolve-Path -LiteralPath $Lab).Path
-$jar = 'mc-mod-downloader-0.1.0-dev-mc1.21.1-fabric-0.20.1.jar'
+$version = ((Get-Content -LiteralPath "$PSScriptRoot/gradle.properties" | Where-Object { $_ -match '^modVersion=' }) -replace '^modVersion=','').Trim()
+$jar = "modtether-$version-mc1.21.1-fabric-0.20.1.jar"
 $product = (Get-FileHash -LiteralPath "$PSScriptRoot/platforms/fabric-1.21.1/build/libs/$jar").Hash
 $old = 'lithium-fabric-0.15.3+mc1.21.1.jar'
 $new = 'lithium-fabric-0.15.4+mc1.21.1.jar'

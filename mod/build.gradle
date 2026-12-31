@@ -1,12 +1,21 @@
 plugins { id 'base' }
 
+def modVersion = providers.gradleProperty('modVersion').get()
+if (!(modVersion ==~ /(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?/)) {
+    throw new GradleException("Invalid release version: $modVersion")
+}
+
 allprojects {
     group = 'dev.mcmoddownloader'
-    version = '0.1.0-dev'
+    version = modVersion
 }
 
 subprojects {
     repositories { mavenCentral() }
+    tasks.withType(Jar).configureEach {
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
 }
 
 def targets = gradle.ext.platformTargets

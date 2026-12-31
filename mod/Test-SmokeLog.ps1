@@ -4,15 +4,16 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$version = ((Get-Content -LiteralPath "$PSScriptRoot/gradle.properties" | Where-Object { $_ -match '^modVersion=' }) -replace '^modVersion=','').Trim()
 $lines = Get-Content -LiteralPath $Log -Encoding utf8
 $steps = @(
     'Starting Minecraft server on 127.0.0.1:25586'
-    'MC Mod Downloader 0.1.0-dev dedicated server started, 3 loaded mods'
+    "ModTether $version dedicated server started, 3 loaded mods"
     'F1 smoke: dedicated server ticking'
     if ($NeoForge) { "F6 platform smoke: dual publication and loopback query OK, NeoForge $NeoForge" }
     'Stopping server'
     'All dimensions are saved'
-    'MC Mod Downloader 0.1.0-dev client setup, 3 loaded mods'
+    "ModTether $version client setup, 3 loaded mods"
     if ($NeoForge) { "F6 client smoke: NeoForge $NeoForge" }
     'F1 smoke: title screen ready'
     if ($NeoForge -eq '26.1.2.130') { 'F6.5 manager smoke: opened and closed' }

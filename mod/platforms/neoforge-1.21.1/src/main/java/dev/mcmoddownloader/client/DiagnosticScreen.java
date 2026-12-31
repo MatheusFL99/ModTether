@@ -97,14 +97,14 @@ public final class DiagnosticScreen extends PlatformScreen {
                 return;
             }
             if (differences.isEmpty()) {
-                LogUtils.getLogger().info("MC Mod Downloader: {}", manifest.isEmpty()
+                LogUtils.getLogger().info("ModTether: {}", manifest.isEmpty()
                         ? "no status extension" : "no differences in declared requirements");
                 connect();
                 return;
             }
-            LogUtils.getLogger().info("MC Mod Downloader: {} differences before login", differences.size());
+            LogUtils.getLogger().info("ModTether: {} differences before login", differences.size());
         } catch (CompletionException | IllegalArgumentException ex) {
-            LogUtils.getLogger().warn("MC Mod Downloader: could not verify server requirements", ex);
+            LogUtils.getLogger().warn("ModTether: could not verify server requirements", ex);
             if (inspectOnly) {
                 showInspection(null, ManagerScreen.text("unverified"));
                 return;

@@ -26,6 +26,10 @@ sourceSets {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
     }
 }
+tasks.named('processProbeResources') {
+    inputs.property('modVersion', project.version)
+    filesMatching('META-INF/neoforge.mods.toml') { expand(modVersion: project.version) }
+}
 check.dependsOn smokeClasses, probeClasses
 
 // A separate local observer exercises the release JAR in a real launcher.

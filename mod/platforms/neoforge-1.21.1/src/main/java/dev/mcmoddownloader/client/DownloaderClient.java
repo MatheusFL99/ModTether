@@ -75,7 +75,7 @@ public final class DownloaderClient {
                         Component.translatable("mcmoddownloader.quit"), CommonComponents.GUI_BACK));
                 return;
             }
-            LogUtils.getLogger().info("MC Mod Downloader: loaded versions match the applied requirements");
+            LogUtils.getLogger().info("ModTether: loaded versions match the applied requirements");
             client.setScreen(new ConfirmScreen(join -> {
                 if (join) client.setScreen(new DiagnosticScreen(title,
                         new ServerData(offer.address(), offer.address(), ServerData.Type.OTHER)));
@@ -89,7 +89,7 @@ public final class DownloaderClient {
 
     private static void setup(FMLClientSetupEvent event) {
         var inventory = LoadedMods.snapshot();
-        LogUtils.getLogger().info("MC Mod Downloader {} client setup, {} loaded mods",
+        LogUtils.getLogger().info("ModTether {} client setup, {} loaded mods",
                 inventory.versionOf(LoadedMods.MOD_ID).orElseThrow(), inventory.versions().size());
     }
 }

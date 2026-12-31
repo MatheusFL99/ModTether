@@ -5,7 +5,10 @@ license="All Rights Reserved"
 [[mods]]
 modId="mcmoddownloader"
 version="${modVersion}"
-displayName="MC Mod Downloader"
+displayName="ModTether"
+authors="Matheus Lima"
+description="In-game mod manager and server mod synchronizer."
+displayURL="https://github.com/MatheusFL99/ModTether"
 
 [[mixins]]
 config="mcmoddownloader.mixins.json"
