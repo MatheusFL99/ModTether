@@ -19,6 +19,21 @@ import org.junit.jupiter.api.io.TempDir;
 class SwapTest {
     @TempDir Path temporary;
 
+    // State is committed before the helper exits its guarded transaction. Do not
+    // race the helper with a subsequent rollback or another test operation.
+    static boolean helperFinished(Path game, String expected) throws IOException {
+        Path root = game.resolve(".mcmoddownloader");
+        if (!Swap.status(game).equals(expected) || Files.exists(root.resolve("pending"))) return false;
+        try (var channel = java.nio.channels.FileChannel.open(root.resolve("client.lock"),
+                java.nio.file.StandardOpenOption.WRITE);
+             var lock = channel.tryLock()) {
+            return lock != null && Swap.status(game).equals(expected) && Files.notExists(root.resolve("pending"));
+        } catch (java.nio.channels.OverlappingFileLockException busy) {
+            return false;
+        }
+    }
+
+
     @Test
     void stagingAloneDoesNotChangeActiveFiles() throws Exception {
         Path game = instance();
@@ -86,7 +101,7 @@ class SwapTest {
             Files.writeString(game.resolve("owner-stop"), "stop");
             if (!owner.waitFor(15, TimeUnit.SECONDS)) owner.destroyForcibly();
         }
-        waitFor(() -> Swap.status(game).equals("APPLIED"));
+        waitFor(() -> SwapTest.helperFinished(game, "APPLIED"));
         assertFalse(Files.exists(game.resolve("mods/old-a.jar")));
         assertEquals("new-a", Files.readString(game.resolve("mods/new-a.jar")));
         assertEquals("new-b", Files.readString(game.resolve("mods/same.jar")));
@@ -119,7 +134,7 @@ class SwapTest {
             Files.writeString(game.resolve("owner-stop"), "stop");
             if (!owner.waitFor(15, TimeUnit.SECONDS)) owner.destroyForcibly();
         }
-        waitFor(() -> Swap.status(game).equals("APPLIED"));
+        waitFor(() -> SwapTest.helperFinished(game, "APPLIED"));
         assertEquals("new-a", Files.readString(game.resolve("mods/new-a.jar")));
     }
 
@@ -150,7 +165,7 @@ class SwapTest {
             Files.writeString(game.resolve("owner-stop"), "stop");
             if (!owner.waitFor(15, TimeUnit.SECONDS)) owner.destroyForcibly();
         }
-        waitFor(() -> Swap.status(game).equals("ROLLED_BACK"));
+        waitFor(() -> SwapTest.helperFinished(game, "ROLLED_BACK"));
         assertEquals("user-change", Files.readString(game.resolve("mods/old-a.jar")));
         assertEquals("old-b", Files.readString(game.resolve("mods/same.jar")));
         assertFalse(Files.exists(game.resolve("mods/new-a.jar")));
@@ -316,7 +331,7 @@ class SwapTest {
         }
         Path log = Swap.current(game).resolve("helper.log");
         try {
-            waitFor(() -> Swap.status(game).equals("APPLIED"));
+            waitFor(() -> SwapTest.helperFinished(game, "APPLIED"));
         } catch (AssertionError timeout) {
             fail("Helper state " + Swap.status(game) + " / " + (Files.exists(log) ? Files.readString(log) : "missing helper.log"), timeout);
         }
@@ -405,7 +420,7 @@ class SwapTest {
             Files.writeString(game.resolve("owner-stop"), "stop");
             if (!owner.waitFor(15, TimeUnit.SECONDS)) owner.destroyForcibly();
         }
-        waitFor(() -> Swap.status(game).equals("ROLLED_BACK"));
+        waitFor(() -> SwapTest.helperFinished(game, "ROLLED_BACK"));
         assertEquals("old-a", Files.readString(game.resolve("mods/old-a.jar")));
         assertEquals("unreviewed", Files.readString(game.resolve("mods/unreviewed.jar")));
         assertFalse(Files.exists(game.resolve("mods/new-a.jar")));
@@ -423,7 +438,7 @@ class SwapTest {
             Files.writeString(game.resolve("owner-stop"), "stop");
             if (!owner.waitFor(15, TimeUnit.SECONDS)) owner.destroyForcibly();
         }
-        waitFor(() -> Swap.status(game).equals("ROLLED_BACK"));
+        waitFor(() -> SwapTest.helperFinished(game, "ROLLED_BACK"));
         assertEquals("old-a", Files.readString(game.resolve("mods/old-a.jar")));
         assertEquals("old-b", Files.readString(game.resolve("mods/same.jar")));
         assertFalse(Files.exists(game.resolve("mods/new-a.jar")));
@@ -469,7 +484,7 @@ class SwapTest {
             waitFor(() -> Files.exists(game.resolve("lock-ready")));
             Files.writeString(game.resolve("owner-stop"), "stop");
             assertTrue(owner.waitFor(15, TimeUnit.SECONDS));
-            waitFor(() -> Swap.status(game).equals("ROLLED_BACK"));
+            waitFor(() -> SwapTest.helperFinished(game, "ROLLED_BACK"));
         } finally {
             Files.writeString(game.resolve("owner-stop"), "stop");
             if (!owner.waitFor(15, TimeUnit.SECONDS)) owner.destroyForcibly();

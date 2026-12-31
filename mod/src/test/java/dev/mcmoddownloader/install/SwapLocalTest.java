@@ -146,7 +146,7 @@ class SwapLocalTest {
         awaitReady(owner, game);
         pin(game, hash);
         stop(owner, game);
-        waitFor(() -> Swap.status(game).equals("ROLLED_BACK"));
+        waitFor(() -> SwapTest.helperFinished(game, "ROLLED_BACK"));
         assertEquals(hash, Swap.sha512(game.resolve("mods").resolve(NAME)));
     }
 
@@ -158,7 +158,7 @@ class SwapLocalTest {
             awaitReady(owner, game);
             Files.writeString(game.resolve("mods/personal.jar"), "edited");
         } finally { stop(owner, game); }
-        waitFor(() -> Swap.status(game).equals("ROLLED_BACK"));
+        waitFor(() -> SwapTest.helperFinished(game, "ROLLED_BACK"));
         assertEquals(hash, Swap.sha512(game.resolve("mods").resolve(NAME)));
         assertEquals("edited", Files.readString(game.resolve("mods/personal.jar")));
         assertTrue(Swap.disabled(game).isEmpty());
@@ -228,7 +228,7 @@ class SwapLocalTest {
             assertThrows(IOException.class, () -> Swap.recover(game));
         } finally { stop(process, game); }
         try {
-            waitFor(() -> Swap.status(game).equals("APPLIED"));
+            waitFor(() -> SwapTest.helperFinished(game, "APPLIED"));
         } catch (AssertionError timeout) {
             Path log = Swap.current(game).resolve("helper.log");
             fail(action + " ended in " + Swap.status(game) + ": "

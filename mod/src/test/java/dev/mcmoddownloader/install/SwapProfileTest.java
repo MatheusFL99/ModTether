@@ -29,7 +29,7 @@ class SwapProfileTest {
             assertEquals(inactive, Swap.disabled(game));
             assertThrows(IOException.class, () -> Swap.recover(game));
         } finally { stop(owner, game); }
-        waitFor(() -> Swap.status(game).equals("APPLIED"));
+        waitFor(() -> SwapTest.helperFinished(game, "APPLIED"));
         assertEquals(Map.of(IN, inactive.get(IN), "personal.jar", before.get("personal.jar")), Swap.snapshot(game));
         assertEquals(Map.of(OUT, before.get(OUT)), Swap.disabled(game));
         Path tx = Swap.current(game);
@@ -124,7 +124,7 @@ class SwapProfileTest {
                     Files.move(extra, Files.createDirectories(game.resolve(".mcmoddownloader/disabled").resolve(hash)).resolve("extra.jar"));
                 }
             } finally { stop(owner, game); }
-            waitFor(() -> Swap.status(game).equals("ROLLED_BACK"));
+            waitFor(() -> SwapTest.helperFinished(game, "ROLLED_BACK"));
             assertEquals(active.get(OUT), Swap.sha512(game.resolve("mods").resolve(OUT)));
             assertEquals(inactive.get(IN), Swap.disabled(game).get(IN));
             assertFalse(Files.exists(game.resolve("mods").resolve(IN)));
