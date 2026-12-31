@@ -3,12 +3,13 @@ name: Platform matrix
 on:
   workflow_dispatch:
   push:
-    branches: ['**']
+    branches: ['main']
     tags: ['v*']
     paths:
       - 'mod/**'
       - '.github/workflows/platform-matrix.yml'
   pull_request:
+    branches: ['main']
     paths:
       - 'mod/**'
       - '.github/workflows/platform-matrix.yml'
