@@ -24,7 +24,7 @@ tasks.named('jar', Jar) {
     duplicatesStrategy = DuplicatesStrategy.FAIL
     shared.each { module ->
         from(module.sourceSets.main.output) {
-            exclude(fabric ? '**/NeoForgeMetadata*.class' : '**/FabricMetadata*.class')
+            exclude(fabric ? ['**/NeoForgeMetadata*.class', '**/NeoForge4Metadata*.class'] : ['**/FabricMetadata*.class'])
         }
     }
 }
@@ -76,6 +76,7 @@ def verifyJar = tasks.register('verifyPlatformJar') {
                 'dev/mcmoddownloader/protocol/StatusQuery.class',
                 'dev/mcmoddownloader/install/Swap.class',
                 'dev/mcmoddownloader/install/Installation.class',
+                'dev/mcmoddownloader/install/NeoForgeBaseline.class',
                 'dev/mcmoddownloader/client/DownloaderClient.class',
                 'dev/mcmoddownloader/client/PlatformScreen.class',
                 'dev/mcmoddownloader/mixin/JoinMultiplayerMixin.class',
@@ -88,6 +89,7 @@ def verifyJar = tasks.register('verifyPlatformJar') {
             ]
             if (spec.loader == 'neoforge') required.addAll(['META-INF/neoforge.mods.toml',
                     'dev/mcmoddownloader/NeoForgeAdapter.class', 'dev/mcmoddownloader/install/NeoForgeMetadata.class'])
+            if (spec.loader == 'neoforge' && spec.fml == '4') required.add('dev/mcmoddownloader/install/NeoForge4Metadata.class')
             if (fabric) required.addAll(['fabric.mod.json', 'dev/mcmoddownloader/FabricAdapter.class',
                     'dev/mcmoddownloader/install/FabricMetadata.class'])
             if (fabric) required.addAll(['ClientLanguageMixin', 'TitleScreenMixin', 'ClientTickMixin', 'DedicatedServerMixin'].collect {
@@ -97,7 +99,7 @@ def verifyJar = tasks.register('verifyPlatformJar') {
             if (missing) throw new GradleException("Incomplete JAR: ${missing}")
             def unexpected = names.findAll {
                 it == (fabric ? 'META-INF/neoforge.mods.toml' : 'fabric.mod.json') ||
-                    it.contains(fabric ? '/NeoForgeMetadata' : '/FabricMetadata') ||
+                    it.contains(fabric ? '/NeoForgeMetadata' : '/FabricMetadata') || (fabric && it.contains('/NeoForge4Metadata')) ||
                     it.endsWith('.jar') || it.endsWith('.class') && (!it.startsWith('dev/mcmoddownloader/') ||
                     it.contains('/smoke/') || it ==~ /.*(Test|Smoke)(\$.*)?\.class/)
             }

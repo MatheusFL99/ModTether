@@ -64,10 +64,12 @@ public final class Installation {
     private final List<Swap.Item> items;
     private final Set<Modrinth.Artifact> catalogRoots;
     private final Map<String, Set<String>> requiredIds;
+    private final NeoForgeBaseline loadedBaseline;
+    private final boolean baselineOnly;
 
     private Installation(Path game, Modrinth provider, List<Path> retained, Map<String, String> snapshot, Map<String, String> platform,
             Manifest manifest, List<Change> changes, List<Swap.Item> items,
-            Set<Modrinth.Artifact> catalogRoots, Map<String, Set<String>> requiredIds, CurseForge curseForge) {
+            Set<Modrinth.Artifact> catalogRoots, Map<String, Set<String>> requiredIds, CurseForge curseForge, NeoForgeBaseline loadedBaseline, boolean baselineOnly) {
         this.game = game;
         this.provider = provider;
         this.curseForge = curseForge;
@@ -79,6 +81,8 @@ public final class Installation {
         this.items = List.copyOf(items);
         this.catalogRoots = Set.copyOf(catalogRoots);
         this.requiredIds = Map.copyOf(requiredIds);
+        this.loadedBaseline = loadedBaseline;
+        this.baselineOnly = baselineOnly;
     }
 
     public List<Change> changes() { return changes; }
@@ -116,6 +120,11 @@ public final class Installation {
 
     public static Installation review(Path game, Modrinth provider, Manifest manifest, Map<String, String> hashes,
             ModInventory inventory, Map<String, Path> owners, Set<String> direct) throws IOException {
+        return review(game, provider, manifest, hashes, inventory, owners, direct, null);
+    }
+
+    public static Installation review(Path game, Modrinth provider, Manifest manifest, Map<String, String> hashes,
+            ModInventory inventory, Map<String, Path> owners, Set<String> direct, NeoForgeBaseline baseline) throws IOException {
         var mods = checkFolder(game);
         var roots = new LinkedHashMap<String, List<Difference>>();
         var replaced = new HashMap<Path, String>();
@@ -134,7 +143,11 @@ public final class Installation {
             }
         }
 
-        var snapshot = checkedSnapshot(game, owners);
+        // A loaded snapshot never authorizes replacement or removal of any existing JAR.
+        NeoForgeBaseline additive = replaced.isEmpty() ? baseline : null;
+        var snapshot = additive == null ? checkedSnapshot(game, owners) : additive.checked(game, inventory, owners);
+        boolean baselineOnly = additive != null && !owners.values().stream().map(path -> path.getFileName().toString())
+                .collect(java.util.stream.Collectors.toSet()).equals(snapshot.keySet());
         for (var file : replaced.keySet()) {
             if (LocalMods.isPinned(game, snapshot.get(file.getFileName().toString()))) throw new LocalMods.Pinned();
         }
@@ -143,7 +156,11 @@ public final class Installation {
         LocalMods.checkDisabled(game, roots.keySet(), required);
         var platform = new HashMap<>(inventory.versions());
         var retained = new LinkedHashMap<Path, String>();
-        for (var owner : owners.entrySet()) {
+        if (baselineOnly) {
+            // Retain every original physical archive, including nested-mod wrappers,
+            // libraries and transformed sources without a direct loaded ID.
+            snapshot.forEach((name, hash) -> retained.put(mods.resolve(name), hash));
+        } else for (var owner : owners.entrySet()) {
             var file = owner.getValue();
             if (!mods.equals(file.getParent())) throw new IOException("Mod externo à instância.");
             String id = owner.getKey();
@@ -170,7 +187,7 @@ public final class Installation {
             changes.add(new Change(artifact, differences == null ? List.of() : List.copyOf(differences), old, null));
         }
         if (!roots.isEmpty()) throw new IOException("O catálogo não confirmou todos os arquivos solicitados.");
-        return new Installation(game, provider, List.copyOf(retained.keySet()), snapshot, platform, manifest, changes, items, Set.of(), Map.of(), null);
+        return new Installation(game, provider, List.copyOf(retained.keySet()), snapshot, platform, manifest, changes, items, Set.of(), Map.of(), null, additive, baselineOnly);
     }
 
     /** A voluntary catalog choice grants no authority to remove unrelated local files. */
@@ -266,7 +283,7 @@ public final class Installation {
         }
         preservedIds.replaceAll((filename, ids) -> Set.copyOf(ids));
         return new Installation(game, provider, List.copyOf(retained.keySet()), snapshot, platform, null, changes, items,
-                Set.copyOf(roots.values()), preservedIds, curseForge);
+                Set.copyOf(roots.values()), preservedIds, curseForge, null, false);
     }
 
     /** Called only after approval. This step never starts the helper or touches active files. */
@@ -384,7 +401,25 @@ public final class Installation {
             source.addProperty("role", catalogRoots.contains(file) ? "selected" : expected.isEmpty() ? "dependency" : "required_both");
             sources.add(source);
         }
-        var predicted = Metadata.verify(downloads, retained, platform, identities);
+        Map<String, String> predicted;
+        if (baselineOnly) {
+            predicted = loadedBaseline.verify(downloads, identities);
+        } else {
+            try {
+                predicted = Metadata.verify(downloads, retained, platform, identities);
+            } catch (IOException original) {
+                if (loadedBaseline == null) throw original;
+                // Preserve the standard validator for nested or otherwise complex
+                // additions on ordinary packs. The extra path only uses the real
+                // loaded graph for plain additive changes; it cannot replace files.
+                try {
+                    predicted = loadedBaseline.verify(downloads, identities);
+                } catch (IOException blocked) {
+                    blocked.addSuppressed(original);
+                    throw blocked;
+                }
+            }
+        }
         LocalMods.checkDisabled(game, Set.of(), predicted.keySet());
         if (manifest != null && !manifest.compare(new ModInventory(predicted)).isEmpty()) {
             throw new IOException("O lote não atende a todos os requisitos do servidor.");

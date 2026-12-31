@@ -18,6 +18,13 @@ Copie o bloco abaixo para o início de **Registros**. Em uma tarefa somente de l
 
 ## Registros
 
+### 2026-12-31 — Compatibilidade com Create+ Beta 2 / NeoForge 21.1.268 — Fluxo aditivo validado em laboratório
+
+- **Objetivo e referências** — corrigir a sincronização do pack grande, após a beta.1 carregar no servidor, mas recusar metadados conhecidos. Consultados AGENTS, skill, índice, roteiro, fase 3, contexto técnico, fontes oficiais FML 4.0.45 e JarJar 0.4.1.
+- **Trabalho e decisão** — leitor específico do FML 4, inventário real imutável para adições simples em packs com wrappers e mods transformados, consulta de hashes preservados em lotes e controles de regressão. Mantidas a aprovação, integridade e troca após encerramento, bem como o leitor FML 11 e Fabric. Nenhuma mudança no servidor de produção ou tag da beta publicada.
+- **Verificação** — compilados os componentes modificados para Java 21 e cliente NeoForge 21.1.268; testes direcionados aprovados em 21.1.268 (97), 21.1.269 (97), FML 11/Java 25 (88) e Fabric (19), total 301 aprovações, zero falhas nos testes direcionados, com omissões por plataforma/fixture. O servidor isolado iniciou e encerrou normalmente. Com o JAR de laboratório SHA-256 c0fa173037600139848e95b75d7dd50100e98cfd9ce9f82a465e1c267dbe42fc, o cliente real de laboratório alcançou setup com 289 IDs, 173 arquivos associados a IDs, 184 JARs físicos (inclui ModTether e probe), incluindo Roxy/Voxy e Connector. A partir do pacote status real reproduzido em loopback, revisão e download reais do Modrinth do Ultimate Factory 2.2.4, SHA-512 exato, preservação de todos os 184 JARs, helper APPLIED após saída e segundo setup real com 290 IDs e recibo de retorno correspondente. Quatro testes de concorrência da suíte ampla falharam no ambiente Linux descartável e reproduziram as mesmas falhas com o JAR publicado original.
+- **Limites e pendências** — prova automatizada do cliente desde FMLClientSetupEvent, não navegação visual nem login real no mundo; renderização de laboratório limitada pelo driver OpenGL por software. A matriz Gradle e CI completas, revisão e homologação dos casos de atualização/substituição de JARs ainda não foram concluídas. O JAR de laboratório não é um release público. Sem implantação na VPS nem alterações na instância pessoal.
+
 ### 2026-12-31 — Correção da matriz remota após beta.1
 
 - **Objetivo e referências** — corrigir os quatro jobs de testes que falharam na [primeira execução GitHub](https://github.com/MatheusFL99/ModTether/actions/runs/53002553495). Consultados AGENTS, índice, roteiro, histórico, F6 e contexto técnico.

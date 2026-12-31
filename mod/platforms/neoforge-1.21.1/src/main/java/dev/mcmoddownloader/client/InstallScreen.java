@@ -44,7 +44,7 @@ final class InstallScreen extends PlatformScreen {
         this.selected = List.of();
         this.downloads = null;
         start(new FutureTask<>(() -> Installation.review(LoadedMods.gameDirectory(), new Modrinth(),
-                manifest, hashes, LoadedMods.snapshot(), LoadedMods.files(), LoadedMods.directIds())));
+                manifest, hashes, LoadedMods.snapshot(), LoadedMods.files(), LoadedMods.directIds(), LoadedMods.baseline())));
     }
 
     InstallScreen(Screen parent, DownloadQueue downloads, List<Choice> choices) {

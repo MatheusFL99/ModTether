@@ -24,12 +24,12 @@ class MetadataTest {
     @TempDir Path temporary;
     int sequence;
 
-    @Test void automaticLanguageSelectionIsSpecificToModernFml() throws Exception {
+    @Test void wildcardLanguageRangeIsSupportedAndAutomaticSelectionIsModern() throws Exception {
         String body = "license='MIT'\n[[mods]]\nmodId='example'\nversion='1'\n";
         for (var header : List.of("", "modLoader='javafml'\n", "modLoader='javafml'\nloaderVersion='*'\n",
                 "modLoader='lowcodefml'\nloaderVersion='[3]'\n")) {
             var files = Map.of(jar(header + body), Map.of("example", "1"));
-            if (TARGET.minecraft().equals("26.1.2")) {
+            if (TARGET.minecraft().equals("26.1.2") || header.contains("loaderVersion='*'")) {
                 assertEquals("1", Metadata.verify(files, List.of(), PLATFORM).get("example"));
             } else {
                 assertThrows(IOException.class, () -> Metadata.verify(files, List.of(), PLATFORM));
@@ -139,13 +139,56 @@ class MetadataTest {
                 Map.of(outer, java.util.Set.of("original"))));
     }
 
-    @Test void identicalEmbeddedLibrariesDeduplicateAndConcurrentVersionsFail() throws Exception {
+    @Test void embeddedLibrariesDeduplicateAndSelectOnlyCompatibleCandidate() throws Exception {
         byte[] inner = zip(Map.of("META-INF/neoforge.mods.toml", utf8(mod("embedded", "2"))));
         Path first = embedded(mod("first", "1"), "2", inner);
         Path second = embedded(mod("second", "1"), "2", inner);
         assertDoesNotThrow(() -> Metadata.verify(Map.of(first, Map.of(), second, Map.of()), List.of(), PLATFORM));
         Path different = embedded(mod("othermod", "1"), "3", zip(Map.of("META-INF/neoforge.mods.toml", utf8(mod("embedded", "3")))));
-        assertThrows(IOException.class, () -> Metadata.verify(Map.of(first, Map.of(), different, Map.of()), List.of(), PLATFORM));
+        if (TARGET.minecraft().equals("26.1.2")) {
+            assertThrows(IOException.class, () -> Metadata.verify(Map.of(first, Map.of(), different, Map.of()), List.of(), PLATFORM));
+            return;
+        }
+        assertEquals("3", Metadata.verify(Map.of(first, Map.of(), different, Map.of()), List.of(), PLATFORM).get("embedded"));
+        // Distinct bytes with the same eligible version remain ambiguous.
+        Path competing = embedded(mod("competing", "1"), "3", zip(Map.of("META-INF/neoforge.mods.toml",
+                utf8(mod("embedded", "3") + "# different bytes"))));
+        assertThrows(IOException.class, () -> Metadata.verify(Map.of(different, Map.of(), competing, Map.of()), List.of(), PLATFORM));
+    }
+
+    @Test void standardJarInJarPathAndPlainLibraryAreRecognized() throws Exception {
+        Assumptions.assumeTrue(!TARGET.minecraft().equals("26.1.2"));
+        byte[] library = zip(Map.of("library.txt", utf8("no mod IDs")));
+        String path = "META-INF/jars/plain-library.jar";
+        Path outer = jar(Map.of("META-INF/neoforge.mods.toml", utf8(mod("rootmod", "1")),
+                "META-INF/jarjar/metadata.json", utf8(index(path, "2")), path, library));
+        assertEquals("1", Metadata.verify(Map.of(outer, Map.of("rootmod", "1")), List.of(), PLATFORM).get("rootmod"));
+        assertThrows(IOException.class, () -> Metadata.verify(Map.of(outer, Map.of("missing", "1")), List.of(), PLATFORM));
+        Path traversal = jar(Map.of("META-INF/neoforge.mods.toml", utf8(mod("rootmod", "1")),
+                "META-INF/jarjar/metadata.json", utf8(index("META-INF/jars/../plain.jar", "2"))));
+        assertThrows(IOException.class, () -> Metadata.verify(Map.of(traversal, Map.of()), List.of(), PLATFORM));
+    }
+
+    @Test void legacyDependencyTypeAndWildcardDoNotBypassMissingDependency() throws Exception {
+        Assumptions.assumeTrue(!TARGET.minecraft().equals("26.1.2"));
+        Path root = jar(mod("rootmod", "1") + dep("rootmod", "api", "REQUIRED", "*", "BOTH", "NONE"));
+        assertThrows(IOException.class, () -> Metadata.verify(Map.of(root, Map.of()), List.of(), PLATFORM));
+        Path api = jar(mod("api", "2"));
+        assertEquals("2", Metadata.verify(Map.of(root, Map.of(), api, Map.of()), List.of(), PLATFORM).get("api"));
+    }
+
+    @Test void directModHasPriorityOverSameEmbeddedIdentityButNotPartialOverlap() throws Exception {
+        Assumptions.assumeTrue(!TARGET.minecraft().equals("26.1.2"));
+        byte[] inner = zip(Map.of("META-INF/neoforge.mods.toml", utf8(mod("embedded", "2"))));
+        Path outer = embedded(mod("rootmod", "1"), "2", inner);
+        Path direct = jar(mod("embedded", "3"));
+        assertEquals("3", Metadata.verify(Map.of(outer, Map.of()), List.of(direct), PLATFORM).get("embedded"));
+        assertThrows(IOException.class, () -> Metadata.verify(Map.of(direct, Map.of("embedded", "3")), List.of(outer), PLATFORM));
+
+        // The downloaded outer archive cannot claim the retained mod as its own required version.
+        assertThrows(IOException.class, () -> Metadata.verify(Map.of(outer, Map.of("embedded", "3")), List.of(direct), PLATFORM));
+        Path partial = jar(mod("embedded", "3") + "[[mods]]\nmodId='other'\nversion='1'\n");
+        assertThrows(IOException.class, () -> Metadata.verify(Map.of(outer, Map.of()), List.of(partial), PLATFORM));
     }
 
     @Test void badNestedPathsAndMalformedMetadataFailWithIOException() throws Exception {

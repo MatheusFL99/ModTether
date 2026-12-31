@@ -78,13 +78,17 @@ public final class Modrinth {
 
     interface Transport {
         Response open(URI uri) throws IOException;
+        default Response openBatch(URI uri, byte[] body) throws IOException { return null; }
     }
 
     record Response(int status, long length, InputStream body) implements AutoCloseable {
         @Override public void close() throws IOException { body.close(); }
     }
 
-    public Modrinth() { this(Modrinth::openHttp); }
+    public Modrinth() { this(new Transport() {
+        @Override public Response open(URI uri) throws IOException { return openHttp(uri); }
+        @Override public Response openBatch(URI uri, byte[] body) throws IOException { return openHttp(uri, body); }
+    }); }
     Modrinth(Transport transport) { this(transport, BuildPlatform.TARGET); }
 
     Modrinth(Transport transport, PlatformInfo target) {
@@ -242,6 +246,10 @@ public final class Modrinth {
     }
 
     private static Response openHttp(URI uri) throws IOException {
+        return openHttp(uri, null);
+    }
+
+    private static Response openHttp(URI uri, byte[] requestBody) throws IOException {
         interrupted();
         var connection = (HttpURLConnection) uri.toURL().openConnection();
         connection.setInstanceFollowRedirects(false);
@@ -250,6 +258,14 @@ public final class Modrinth {
         connection.setRequestProperty("User-Agent", "MC-Mod-Downloader/0.1.0 (Minecraft client)");
         connection.setRequestProperty("Accept", "application/json, application/octet-stream");
         try {
+            if (requestBody != null) {
+                if (!uri.equals(API.resolve("version_files"))) throw new IOException("Destino de consulta em lote inválido.");
+                connection.setRequestMethod("POST");
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json");
+                connection.setFixedLengthStreamingMode(requestBody.length);
+                try (var output = connection.getOutputStream()) { output.write(requestBody); }
+            }
             int status = connection.getResponseCode();
             InputStream stream = status == 200 ? connection.getInputStream() : InputStream.nullInputStream();
             return new Response(status, connection.getContentLengthLong(), new java.io.FilterInputStream(stream) {
@@ -292,6 +308,60 @@ public final class Modrinth {
         return version;
     }
 
+    /** A retained file is never an authorized download or a new filesystem target. */
+    private static JsonObject retainedVersion(JsonObject version, String hash) throws IOException {
+        if (!validId(string(version, "project_id")) || !validId(string(version, "id")))
+            throw new IOException("Identidade Modrinth inválida.");
+        int matches = 0;
+        for (var entry : array(version, "files")) {
+            String actual = string(object(entry).getAsJsonObject("hashes"), "sha512");
+            if (hash.equalsIgnoreCase(actual)) matches++;
+        }
+        if (matches != 1) throw new IOException("SHA-512 do arquivo preservado ausente ou ambíguo.");
+        // Do not apply the stricter safe destination filename rule to an
+        // already-present file. The rule still applies to every new download.
+        return version;
+    }
+
+    private List<JsonObject> retainedVersions(List<String> installed) throws IOException {
+        var hashes = new java.util.LinkedHashSet<String>();
+        for (String hash : installed) {
+            if (!validHash(hash)) throw new IOException("SHA-512 ausente ou inválido.");
+            hashes.add(hash.toLowerCase(Locale.ROOT));
+        }
+        var unique = List.copyOf(hashes);
+        var result = new ArrayList<JsonObject>();
+        for (int start = 0; start < unique.size(); start += 32) {
+            interrupted();
+            if (--requestsRemaining < 0 || System.nanoTime() > resolveDeadline)
+                throw new IOException("Consulta excedeu o limite de tempo ou requisições.");
+            var batch = unique.subList(start, Math.min(start + 32, unique.size()));
+            var payload = new JsonObject();
+            var keys = new JsonArray();
+            batch.forEach(keys::add);
+            payload.add("hashes", keys);
+            payload.addProperty("algorithm", "sha512");
+            try (var response = transport.openBatch(API.resolve("version_files"), payload.toString().getBytes(StandardCharsets.UTF_8))) {
+                if (response == null) {
+                    // Custom fixture transports implement only GET.
+                    for (String hash : batch) {
+                        var found = get("version_file/" + hash + "?algorithm=sha512", true);
+                        if (found != null) result.add(retainedVersion(object(found), hash));
+                    }
+                    continue;
+                }
+                checkStatus(response.status);
+                if (response.length > MAX_JSON) throw new IOException("Resposta do Modrinth excedeu o limite.");
+                var found = object(JsonParser.parseString(new String(readBounded(response.body, MAX_JSON, resolveDeadline), StandardCharsets.UTF_8)));
+                for (String hash : found.keySet()) {
+                    if (!batch.contains(hash)) throw new IOException("SHA-512 não solicitado na resposta do Modrinth.");
+                    result.add(retainedVersion(object(found.get(hash)), hash));
+                }
+            }
+        }
+        return List.copyOf(result);
+    }
+
     /** Installed hashes must exclude every file the reviewed transaction will replace. */
     public List<Artifact> resolve(List<String> roots, List<String> installed) throws IOException {
         return resolve(roots, installed, false);
@@ -316,15 +386,12 @@ public final class Modrinth {
             var existing = new HashSet<String>();
             var incompatible = new ArrayList<JsonObject>();
             var projectSides = new HashMap<String, Boolean>();
-            for (String hash : installed) {
-                var version = byHash(hash, true);
-                if (version != null) {
-                    putVersion(selected, version);
-                    existing.add(string(version, "id"));
-                    for (var element : array(version, "dependencies")) {
-                        var dependency = object(element);
-                        if (string(dependency, "dependency_type").equals("incompatible")) incompatible.add(dependency);
-                    }
+            for (var version : retainedVersions(installed)) {
+                putVersion(selected, version);
+                existing.add(string(version, "id"));
+                for (var element : array(version, "dependencies")) {
+                    var dependency = object(element);
+                    if (string(dependency, "dependency_type").equals("incompatible")) incompatible.add(dependency);
                 }
             }
             var files = new LinkedHashMap<String, Artifact>();

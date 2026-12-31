@@ -18,7 +18,7 @@ public final class Metadata {
     }
 
     private static final Reader READER = switch (BuildPlatform.TARGET.loader()) {
-        case NEOFORGE -> new NeoForgeMetadata();
+        case NEOFORGE -> BuildPlatform.FML_VERSION.equals("4") ? new NeoForge4Metadata() : new NeoForgeMetadata();
         case FABRIC -> new FabricMetadata();
     };
 

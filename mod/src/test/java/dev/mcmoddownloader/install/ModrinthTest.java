@@ -134,6 +134,50 @@ class ModrinthTest {
         assertEquals(List.of("A1"), provider().resolve(List.of(root), List.of(library, "a".repeat(128))).stream().map(Modrinth.Artifact::version).toList());
     }
 
+    @Test void installedArchiveNameCanContainSpacesWithoutAuthorizingUnsafeDownload() throws Exception {
+        String root = add("Root", "A1"), lib = add("Library", "B1");
+        dependency("A1", "Library", "B1", "required");
+        var file = versions.get("B1").getAsJsonArray("files").get(0).getAsJsonObject();
+        file.addProperty("filename", "Library (existing).jar");
+        file.addProperty("url", "https://cdn.modrinth.com/data/Library/versions/B1/Library%20(existing).jar");
+        assertEquals(List.of("A1"), provider().resolve(List.of(root), List.of(lib)).stream().map(Modrinth.Artifact::version).toList());
+        assertThrows(IOException.class, () -> provider().resolve(List.of(lib), List.of()));
+    }
+
+    @Test void batchesRetainedHashesAndRejectsUnrequestedOrWrongHashResponses() throws Exception {
+        String root = add("Root", "A1"), lib = add("Library", "B1");
+        var retained = new ArrayList<String>();
+        retained.add(lib);
+        for (int i = 0; i < 70; i++) retained.add(String.format("%0128x", i));
+        var sizes = new ArrayList<Integer>();
+        var wrong = new java.util.concurrent.atomic.AtomicInteger();
+        var catalog = new Modrinth(new Modrinth.Transport() {
+            @Override public Modrinth.Response open(URI uri) {
+                if (uri.getPath().equals("/v2/version_file/" + root))
+                    return response(200, versions.get("A1").toString().getBytes(StandardCharsets.UTF_8));
+                return response(404, new byte[0]);
+            }
+            @Override public Modrinth.Response openBatch(URI uri, byte[] body) {
+                assertEquals("/v2/version_files", uri.getPath());
+                var req = com.google.gson.JsonParser.parseString(new String(body, StandardCharsets.UTF_8)).getAsJsonObject();
+                assertEquals("sha512", req.get("algorithm").getAsString());
+                var batch = req.getAsJsonArray("hashes");
+                sizes.add(batch.size());
+                var out = new JsonObject();
+                if (wrong.get() == 1) out.add("f".repeat(128), versions.get("B1"));
+                else if (wrong.get() == 2) out.add(batch.get(0).getAsString(), versions.get("A1"));
+                else for (var key : batch) if (key.getAsString().equals(lib)) out.add(lib, versions.get("B1"));
+                return response(200, out.toString().getBytes(StandardCharsets.UTF_8));
+            }
+        });
+        assertEquals(1, catalog.resolve(List.of(root), retained).size());
+        assertEquals(List.of(32, 32, 7), sizes);
+        wrong.set(1);
+        assertThrows(IOException.class, () -> catalog.resolve(List.of(root), retained));
+        wrong.set(2);
+        assertThrows(IOException.class, () -> catalog.resolve(List.of(root), retained));
+    }
+
     @Test void fallsBackToProjectClientSideForLegacyApiVersions() throws Exception {
         String root = add("Root", "A1"); add("Server", "B1");
         versions.get("A1").remove("environment"); versions.get("B1").remove("environment");
