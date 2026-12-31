@@ -35,7 +35,21 @@ def artifact = tasks.named(fabric ? 'remapJar' : 'jar') {
 
 // Exercise the distributable itself. Development class directories must not mask missing entries.
 if (!fabric) sourceSets.test.java.srcDir rootProject.file('src/test/java')
+// JUnit @TempDir defaults to java.io.tmpdir, which can be an 8.3 alias on
+// Windows hosted runners (e.g. C:\Users\RUNNER~1). File-operation tests must
+// exercise real, canonical lab paths rather than weaken the product's checks.
+// Use a separate directory for each platform, even when the matrix is parallel.
+def testTempDirectory = rootProject.projectDir.toPath().toRealPath()
+        .resolve('build').resolve('test-tmp').resolve(spec.id)
 def suite = tasks.named('test', Test) {
+    systemProperty 'java.io.tmpdir', testTempDirectory.toString()
+    doFirst {
+        java.nio.file.Files.createDirectories(testTempDirectory)
+        if (!testTempDirectory.toRealPath().equals(testTempDirectory)) {
+            throw new GradleException("Test temporary directory must be canonical: ${testTempDirectory}")
+        }
+        logger.lifecycle("Canonical test temporary directory: {}", testTempDirectory)
+    }
     useJUnitPlatform()
     workingDir rootProject.projectDir
     classpath = files(sourceSets.test.output, artifact.flatMap { it.archiveFile }, configurations.testRuntimeClasspath)
