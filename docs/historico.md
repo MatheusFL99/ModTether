@@ -18,6 +18,14 @@ Copie o bloco abaixo para o início de **Registros**. Em uma tarefa somente de l
 
 ## Registros
 
+### 2026-12-31 — Correção da matriz remota após beta.1
+
+- **Objetivo e referências** — corrigir os quatro jobs de testes que falharam na [primeira execução GitHub](https://github.com/MatheusFL99/ModTether/actions/runs/53002553495). Consultados AGENTS, índice, roteiro, histórico, F6 e contexto técnico.
+- **Diagnóstico** — 105 falhas em cada alvo NeoForge e 46 no Fabric. Os XMLs registraram 245 exceções de diretório inseguro com o alias Windows 8.3 C:\Users\RUNNER~1 e falhas dependentes de instalação, perfis e helpers. A regra de segurança recusa caminhos não canônicos corretamente; os fixtures JUnit usavam o diretório temporário abreviado do runner.
+- **Trabalho e decisão** — java.io.tmpdir de cada JVM de testes agora fica em mod/build/test-tmp/<alvo>, com verificação do caminho real e teste explícito de @TempDir. As verificações de links, diretórios e arquivos de produção não foram alteradas. CI em pushes de main, tags e PRs para main, sem duplicar execução por push na branch do PR.
+- **Verificação** — localmente, testMatrix build com Java 21/25: 846 aprovações, sete omissões por symlinks indisponíveis, zero falhas. Os SHA-256 dos quatro JARs são idênticos aos publicados na beta.1. Actionlint passou. A matriz remota do novo commit ainda deve confirmar a correção.
+- **Limitações** — a tag e os artefatos originais foram preservados. A execução antiga continua registrada como falha; a correção deve ser verificada em novo PR. Nenhuma alteração do runtime do mod nem novo release.
+
 ### 2026-12-31 — Preparação da primeira beta pública (ModTether)
 
 - **Objetivo** — publicar a primeira beta no GitHub com nome público próprio, SemVer, Conventional Commits e automação de releases. Consultados AGENTS, índice, roteiro, F6, histórico, contexto técnico e guia do mod.

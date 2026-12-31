@@ -35,6 +35,14 @@ class SwapTest {
 
 
     @Test
+    void temporaryFixtureUsesCanonicalDirectory() throws IOException {
+        var root = Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().normalize();
+        assertEquals(root.toRealPath(), root, "The test JVM must use a canonical temporary root");
+        assertEquals(temporary.toRealPath(), temporary.toAbsolutePath().normalize());
+        assertTrue(temporary.toRealPath().startsWith(root));
+    }
+
+    @Test
     void stagingAloneDoesNotChangeActiveFiles() throws Exception {
         Path game = instance();
         Path stage = Swap.stage(game);

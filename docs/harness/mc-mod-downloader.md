@@ -181,3 +181,7 @@ Em 29/12/2026, a [prova F0](../fase-0.md) orientou as decisões abaixo.
 - Preparar downloads verificados fora de `mods/`. Aguardar a liberação dos arquivos após encerrar o jogo, recusar colisões, mover o original para backup, instalar, verificar e restaurar se necessário. A prova de F0 cobre um arquivo fictício por vez. A [F3](../fase-3.md) ampliou a cobertura para espera pela JVM, recuperação persistente e lotes.
 
 Na raiz, execute `gradle -p poc --console=plain build` e `./poc/Test-FileSwap.ps1`. Para os testes reais e a conferência com `./poc/Test-ConnectionLogs.ps1 -Repeat`, siga o [procedimento de reprodução](../../poc/README.md).
+
+### CI Windows — diretórios descartáveis canônicos
+
+A JVM de testes de cada alvo usa mod/build/test-tmp/<alvo> como java.io.tmpdir. O Gradle cria e verifica a pasta real antes de executar a suíte. Isso evita aliases 8.3 de perfis Windows no runner e mantém intacta a recusa de links simbólicos, junctions e caminhos não canônicos do produto. Consulte o histórico de 31/12/2026 e os relatórios individuais da matriz. Os testes de segurança continuam ativos; não se deve relaxar os checks de caminho para fazer a CI passar.
