@@ -2,6 +2,7 @@ package dev.mcmoddownloader;
 
 import dev.mcmoddownloader.core.BuildPlatform;
 import dev.mcmoddownloader.core.ModInventory;
+import dev.mcmoddownloader.install.NeoForgeBaseline;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
@@ -12,6 +13,9 @@ public final class LoadedMods {
     private static final PlatformAdapter ADAPTER = new FabricAdapter();
 
     private LoadedMods() {}
+
+    // Shared install screen retains the existing Fabric validation path.
+    public static NeoForgeBaseline baseline() { return null; }
 
     public static ModInventory snapshot() {
         var inventory = ADAPTER.snapshot();

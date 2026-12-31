@@ -92,6 +92,31 @@ class InstallationTest {
         assertEquals("NONE", Swap.status(game));
     }
 
+    @Test void additiveServerSyncWithLoadedWrapperPreservesAllFiles() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue("4".equals(dev.mcmoddownloader.core.BuildPlatform.FML_VERSION));
+        Files.delete(old);
+        var wrapper = Files.writeString(game.resolve("mods/library wrapper.jar"), "fixture for a loaded opaque wrapper");
+        var inventory = new ModInventory(Map.of("minecraft", TARGET.minecraft(), "neoforge", TARGET.loaderVersion(),
+                "visual", "1", "wrappedlib", "2"));
+        var owners = Map.of("visual", visual);
+        var direct = Set.of("visual");
+        var manifest = new Manifest(TARGET.minecraft(), TARGET.loaderVersion(),
+                List.of(new Manifest.Requirement("create", "Create", "6.0.10")));
+        var baseline = NeoForgeBaseline.capture(game, inventory, List.of());
+        assertThrows(IOException.class, () -> Installation.review(game, provider, manifest, Map.of("create", hash),
+                inventory, owners, direct));
+        var before = Swap.snapshot(game);
+        var plan = Installation.review(game, provider, manifest, Map.of("create", hash), inventory, owners, direct, baseline);
+        assertEquals(1, plan.changes().size());
+        assertNull(plan.changes().getFirst().previous());
+        var stage = plan.prepare("localhost");
+        assertEquals(hash, Swap.sha512(stage.resolve("server.jar")));
+        assertEquals(before, Swap.snapshot(game));
+        assertEquals("NONE", Swap.status(game));
+        Files.writeString(wrapper, "changed after review");
+        assertThrows(IOException.class, () -> plan.schedule(stage));
+    }
+
     @Test void refusesNewUnloadedJarAndChangedInventory() throws Exception {
         var plan = review("6.0.10");
         Files.writeString(game.resolve("mods/extra.jar"), "unknown");

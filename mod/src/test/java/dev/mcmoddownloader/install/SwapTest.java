@@ -27,12 +27,36 @@ class SwapTest {
         try (var channel = java.nio.channels.FileChannel.open(root.resolve("client.lock"),
                 java.nio.file.StandardOpenOption.WRITE);
              var lock = channel.tryLock()) {
-            return lock != null && Swap.status(game).equals(expected) && Files.notExists(root.resolve("pending"));
+            return lock != null && Swap.status(game).equals(expected) && Files.notExists(root.resolve("pending"))
+                    && helperOutputClosed(Swap.current(game).resolve("helper.log"));
         } catch (java.nio.channels.OverlappingFileLockException busy) {
             return false;
         }
     }
 
+
+    // On Windows the helper may release client.lock just before the JVM closes
+    // its inherited stdout handle. Wait for helper.log to be openable
+    // without sharing writes before the JUnit TempDir extension attempts cleanup.
+    private static boolean helperOutputClosed(Path log) throws IOException {
+        if (!System.getProperty("os.name").startsWith("Windows")) return true;
+        try (var ignored = java.nio.channels.FileChannel.open(log,
+                java.nio.file.StandardOpenOption.READ, com.sun.nio.file.ExtendedOpenOption.NOSHARE_WRITE)) {
+            return true;
+        } catch (java.nio.file.FileSystemException busy) {
+            return false;
+        }
+    }
+
+    @Test
+    void windowsHelperOutputMustCloseBeforeCleanup() throws IOException {
+        Assumptions.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+        Path log = Files.writeString(temporary.resolve("helper.log"), "done");
+        try (var writer = java.nio.channels.FileChannel.open(log, java.nio.file.StandardOpenOption.WRITE)) {
+            assertFalse(helperOutputClosed(log));
+        }
+        assertTrue(helperOutputClosed(log));
+    }
 
     @Test
     void temporaryFixtureUsesCanonicalDirectory() throws IOException {

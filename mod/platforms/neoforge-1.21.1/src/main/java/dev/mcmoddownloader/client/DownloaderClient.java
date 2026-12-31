@@ -89,6 +89,11 @@ public final class DownloaderClient {
 
     private static void setup(FMLClientSetupEvent event) {
         var inventory = LoadedMods.snapshot();
+        try {
+            LoadedMods.captureBaseline();
+        } catch (IOException | RuntimeException error) {
+            LogUtils.getLogger().warn("ModTether: loaded inventory unavailable for additive synchronization", error);
+        }
         LogUtils.getLogger().info("ModTether {} client setup, {} loaded mods",
                 inventory.versionOf(LoadedMods.MOD_ID).orElseThrow(), inventory.versions().size());
     }

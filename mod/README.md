@@ -107,7 +107,7 @@ Na raiz da instância, com Java 21 e a versão correspondente do mod, use PowerS
 
 ```powershell
 # Ajuste o nome conforme o JAR instalado na instância.
-$jar = 'mods/modtether-0.1.0-beta.1-mc1.21.1-neoforge-21.1.269.jar'
+$jar = 'mods/modtether-0.1.0-beta.2-mc1.21.1-neoforge-21.1.269.jar'
 java -cp $jar dev.mcmoddownloader.install.Swap status .
 java -cp $jar dev.mcmoddownloader.install.Swap recover .
 java -cp $jar dev.mcmoddownloader.install.Swap rollback .
@@ -141,10 +141,10 @@ O build inclui a [matriz de alvos habilitados](targets.json). Para executar apen
 
 | Loader | ID do módulo | Arquivo em `mod/platforms/<id>/build/libs/` |
 | --- | --- | --- |
-| NeoForge 21.1.269 | `neoforge-1.21.1` | `modtether-0.1.0-beta.1-mc1.21.1-neoforge-21.1.269.jar` |
-| NeoForge 21.1.268 | `neoforge-1.21.1-268` | `modtether-0.1.0-beta.1-mc1.21.1-neoforge-21.1.268.jar` |
-| NeoForge 26.1.2.130 | `neoforge-26.1.2` | `modtether-0.1.0-beta.1-mc26.1.2-neoforge-26.1.2.130.jar` |
-| Fabric 0.20.1 | `fabric-1.21.1` | `modtether-0.1.0-beta.1-mc1.21.1-fabric-0.20.1.jar` |
+| NeoForge 21.1.269 | `neoforge-1.21.1` | `modtether-0.1.0-beta.2-mc1.21.1-neoforge-21.1.269.jar` |
+| NeoForge 21.1.268 | `neoforge-1.21.1-268` | `modtether-0.1.0-beta.2-mc1.21.1-neoforge-21.1.268.jar` |
+| NeoForge 26.1.2.130 | `neoforge-26.1.2` | `modtether-0.1.0-beta.2-mc26.1.2-neoforge-26.1.2.130.jar` |
+| Fabric 0.20.1 | `fabric-1.21.1` | `modtether-0.1.0-beta.2-mc1.21.1-fabric-0.20.1.jar` |
 
 Para Fabric, instale o arquivo de `build/libs` gerado por `remapJar` na pasta `mods` de ambos os lados. Os artefatos de desenvolvimento e do laboratório ficam fora da distribuição. Confira os [limites do leitor](../docs/fase-6.md#f66--fabric-em-1211) e a [homologação com Lithium](../docs/fase-6.md#homologação-funcional-do-fabric). O JAR inclui traduções em pt-BR e en-US mesmo sem Fabric API.
 
