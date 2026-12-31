@@ -111,6 +111,23 @@ O [script comum do NeoForge](../../mod/gradle/neoforge-1.21.1.gradle) reutiliza 
 
 Execute `./mod/gradlew.bat -p mod --console=plain :neoforge-1.21.1:verifyPlatform :neoforge-1.21.1-268:verifyPlatform --continue` e confira os dois relatórios do [guia de build](../../mod/README.md#build-e-testes). Para uma única linha do workflow use `:neoforge-1.21.1-268:verifyPlatform` ou `:neoforge-1.21.1:verifyPlatform`. A primeira execução real também precisa resolver a configuração ModDev do patch. Veja [laboratórios e evidências](../fase-6.md#f64--dois-patches-do-neoforge).
 
+### F6.7 · Prova isolada do Forge 1.20.1
+
+Use uma pasta nova em `build/f67` para cada reprodução. Confira o SHA-1 do MDK contra o [catálogo oficial](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.20.1.html) antes da extração. Com JDK 25 para o Gradle e JDK 17 para o compilador do jogo (resolução por Foojay no MDK), execute na raiz em PowerShell. O primeiro build é o controle negativo. O segundo usa o wrapper distribuído com o exemplo.
+
+```powershell
+$base = 'build/f67'
+$url = 'https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.32/forge-1.20.1-47.4.32-mdk.zip'
+New-Item -ItemType Directory -Force $base | Out-Null
+Invoke-WebRequest $url -OutFile "$base/mdk.zip"
+if ((Get-FileHash "$base/mdk.zip" -Algorithm SHA1).Hash -ne 'bddc4cafd9e0d28d504e59a77e2eb092d7516502') { throw 'MDK inesperado' }
+Expand-Archive "$base/mdk.zip" "$base/mdk-lab"
+./mod/gradlew.bat -p "$base/mdk-lab" --no-configuration-cache --console=plain --max-workers=3 build
+./build/f67/mdk-lab/gradlew.bat -p "$base/mdk-lab" --no-configuration-cache --console=plain --max-workers=3 build
+```
+
+O MDK usa intervalos para os plugins. Na prova foram resolvidos ForgeGradle 7.0.42 e Renamer 1.1.8. O Gradle 9.2.1 foi recusado na configuração, pois o plugin exige pelo menos 9.3.0. Manter o wrapper principal até uma decisão de integração. Ver [resultados e limites](../fase-6.md#f67--avaliação-inicial-do-java-17).
+
 ### F6.6 · Fabric em Minecraft 1.21.1
 
 O [módulo Fabric](../../mod/platforms/fabric-1.21.1/build.gradle) usa Java 21, Fabric Loader 0.20.1, Loom 1.14.10 e mappings oficiais. O [leitor JSON](../../mod/common/src/main/java/dev/mcmoddownloader/install/FabricMetadata.java) valida as dependências com a API de versões do próprio loader. O JAR remapeado inclui core e common e somente o leitor da sua plataforma. Use `./mod/gradlew.bat -p mod :fabric-1.21.1:verifyPlatform :fabric-1.21.1:launcherProbe` e `./mod/gradlew.bat -p mod testMatrix build --parallel --continue`. Para os quatro alvos use Java 25 em `JAVA_HOME` e o JDK 21 em `JDK21`. Os cenários [de telas e downloads](../../mod/src/acceptance/java/dev/mcmoddownloader/client) são compartilhados pelo probe Fabric e pelo smoke do NeoForge 26. Cada um fornece seu próprio AcceptanceTarget. Em Fabric sem Fabric API, [ClientLanguageMixin](../../mod/platforms/fabric-1.21.1/src/main/java/dev/mcmoddownloader/mixin/ClientLanguageMixin.java) carrega as traduções antes da aplicação dos pacotes. Veja o [laboratório inicial](../fase-6.md#f66--fabric-em-1211) e a [homologação com Lithium](../fase-6.md#homologação-funcional-do-fabric). Na raiz execute `./mod/Test-FabricAcceptance.ps1` para verificar os resultados em `build/f66accept`.

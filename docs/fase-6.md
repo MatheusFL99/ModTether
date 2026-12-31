@@ -115,7 +115,7 @@ As três primeiras linhas estão na matriz automatizada e exigem JARs específic
 | 1.21.1 | NeoForge 21.1.268 | 21 | Habilitado na F6.4. Matriz e inicialização locais aprovadas |
 | 26.1.2 | NeoForge 26.1.2.130 | 25 | F6.5, homologação funcional local |
 | 1.21.1 | Fabric Loader 0.20.1 | 21 | F6.6, homologação funcional local com Lithium |
-| 1.20.1 | Forge 47.4.32 | 17 | F6.7 condicionada ao custo de adaptar o núcleo para Java 17 |
+| 1.20.1 | Forge 47.4.32 | 17 | F6.7 avaliada, porte pendente e fora da matriz executável |
 | 1.21.11 | NeoForge 21.11.48 | 21 | Somente se necessário para a migração |
 | 26.1.2 | Fabric a definir | 25 | Avaliar após F6.5 e F6.6 |
 
@@ -289,3 +289,38 @@ if ($LASTEXITCODE) { throw "Falha no cenário $mode" }
 ```
 
 **Alcance** — os downloads foram reais e o login ocorreu em servidor local offline. A fila, a paginação, a fonte manual, o requisito ausente e a falha de catálogo vazio usaram dados controlados. A validação automática dos 68 estados foi complementada por inspeção visual por amostragem. Autenticação Microsoft, Realms, CurseForge real e CI remota ficam fora deste aceite. V14 permanece separado.
+
+## F6.7 — Avaliação inicial do Java 17
+
+O [catálogo Forge](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.20.1.html) lista 1.20.1-47.4.32. O [guia da versão](https://docs.minecraftforge.net/en/1.20.1/gettingstarted/) especifica JDK 17. A base avaliada foi f26fe42.
+
+Para repetir a triagem, use javac do JDK 21 com `--release 17 -proc:none -encoding UTF-8 -cp <classpath> -d <saída>` sobre os fontes Java de mod/core/src e depois de mod/core/src com mod/common/src. Use saídas separadas e repita com `--release 21` como controle. O ensaio usou JARs locais do Gson 2.10.1, NightConfig core e toml 3.8.3, Fabric Loader 0.20.1 e maven-artifact 3.9.9. O Gradle declara maven-artifact 3.8.5, portanto o ensaio não reproduz o classpath final.
+
+O core passou em 17. O conjunto passou em 21 e falhou em 17 em cinco pontos de common. Em cópias descartáveis, a troca de getFirst() por get(0) em Modrinth (duas vezes), LocalMods e Swap e uma ThreadFactory com new Thread, mesmo nome e setDaemon(true) em Updates permitiram compilar os 21 fontes em 17. Conferir listas vazias e ciclo de vida das threads antes de aplicar. O ensaio não executou bytecode em JVM 17.
+
+A triagem indicou baixo custo de compilação compartilhada. A prova seguinte avaliou o build e o empacotamento. O porte ainda requer ModLoader, a lista permitida em settings.gradle, leitor próprio de metadados em Metadata, inventário, conexão, telas e automação. As telas do NeoForge 1.21.1 e ScreenAcceptance também usam APIs posteriores ao 17. Manter os quatro alvos atuais até validar o candidato pelos critérios [V18–V28](validacao.md).
+
+### Prova de compatibilidade do MDK
+
+O [procedimento isolado](harness/mc-mod-downloader.md#f67--prova-isolada-do-forge-1201) usa o MDK 1.20.1-47.4.32 conferido pelo SHA-1 publicado. O controle com o wrapper do projeto falhou antes da compilação. O ForgeGradle 7.0.42 exige Gradle 9.3.0 ou superior. A alternativa ensaiada usa o wrapper 9.8.2 do MDK. Não há evidência de que atualizar o wrapper de todos os alvos seja necessário ou seguro.
+
+| Frente | Custo estimado e evidência | Condição para integrar |
+| --- | --- | --- |
+| Java compartilhado | Baixo para compilar. Cinco ajustes em common. A busca por getFirst, getLast e ofPlatform identificou outras 75 ocorrências em mod/src/test, nove na plataforma NeoForge 1.21.1 e três em mod/src/acceptance. | Compilar core e common para 17, verificar bytecode, preservar comportamento em listas vazias e threads daemon e testar nas três JVMs. Adaptar apenas as suítes e telas reutilizadas. |
+| Build | Médio. O wrapper atual bloqueia a aplicação do plugin. platform.gradle pressupõe dois loaders e escolhe jar ou remapJar. | Isolar o build Forge inicialmente. Fixar plugins, verificar renameJar, refmaps e classes exclusivas do alvo antes de incluir a combinação em targets.json e na CI. |
+| Metadados e instalação | Alto. Forge usa META-INF/mods.toml e mandatory. O leitor NeoForge usa neoforge.mods.toml e assume type=required por padrão. Reaproveitá-lo diretamente pode promover dependências opcionais. | Leitor Forge próprio com testes de lado, faixas, IDs protegidos, JARs internos, dependências e preservação de arquivos. Verificar inventário, filtros Modrinth, perfis e retorno após reinício. |
+| Conexão e telas | Médio a alto. Os mapeamentos 1.20.1 mostram join(ServerData) e write(FriendlyByteBuf). O patch de status do Forge inclui cachedStatus. | Adaptar eventos, inventário físico e mixins. Testar preservação do status Forge, cancelamento e login, remapeamento e telas nos dois idiomas em cliente e servidor reais. |
+
+A sonda em JVM Temurin 17.0.21.1+2 acrescentou FORGE apenas em cópias temporárias de ModLoader e protegeu o ID forge em PlatformInfo. Foram verificados o ciclo de codificação e leitura do manifesto v2 com um requisito, a recusa de emissão v1 para Forge e a rejeição do próprio loader como requisito. O leitor de metadados Forge fica explicitamente indisponível na sonda. Nenhum download de mod é autorizado por esse ensaio.
+
+### Resultado e decisão da F6.7
+
+**Avaliação concluída em 31/12/2026.** O porte é tecnicamente viável em build separado. O custo estimado é médio a alto, concentrado em metadados, instalação, integração com o jogo e homologação. Recomenda-se concluir a F6.8 com os quatro alvos existentes antes de introduzir um quinto. Se o porte for priorizado, começar pelo diagnóstico em loopback com JAR remapeado, validar inventário e perfis, depois liberar instalação e gerenciador mediante V18–V28.
+
+O MDK original compilou e executou renameJar com Gradle 9.8.2. O exemplo não contém testes. Houve dois avisos sobre ResourceLocation. O Mavenizer sofreu dois timeouts no JAR universal. O artefato foi obtido no Maven do Forge e conferido contra o SHA-1 oficial 19c971d45be49af2e5613fc22333ca2ad18d486b antes de completar a entrada ausente no cache.
+
+Na segunda compilação foram adicionados os 21 fontes adaptados de core e common e as cópias inalteradas de PlatformAdapter, PlatformScreen e ScreenGraphics do NeoForge 1.21.1. O Fabric Loader 0.20.1 entrou apenas no classpath de compilação. Os leitores Fabric e NeoForge foram excluídos do JAR. A tarefa lab17 executou a sonda diretamente do artefato remapeado e passou. O JAR contém 80 classes em versão 61, sem entradas duplicadas. Ele mantém o identificador examplemod e não é uma distribuição do MC Mod Downloader.
+
+Evidências locais em `build/f67` (ignoradas pelo Git). O exemplo está em `stock.jar` e a sonda em `mdk-lab/build/libs/examplemod-1.0.jar`. Com o laboratório preservado, repetir da raiz com `./build/f67/mdk-lab/gradlew.bat -p build/f67/mdk-lab --no-configuration-cache --console=plain --max-workers=3 -I ../combine.gradle build lab17`. O script e os fontes experimentais não acompanham um checkout novo. Os comandos do MDK original estão no contexto técnico.
+
+A matriz original passou em testMatrix e build. A repetição forçada das quatro tarefas test registrou 251 aprovações e duas omissões por NeoForge e 89 aprovações e uma omissão no Fabric. Não houve execução do cliente ou servidor Forge, validação visual, login, download de mods ou instalação em jogo.

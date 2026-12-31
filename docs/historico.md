@@ -18,6 +18,22 @@ Copie o bloco abaixo para o início de **Registros**. Em uma tarefa somente de l
 
 ## Registros
 
+### 2026-12-31 — F6.7 · Avaliação técnica do Forge concluída
+
+- **Objetivo e referências** — conferir MDK, empacotamento e custo do porte. Consultados AGENTS, skill coordenar, índice, roteiro, histórico, F6, validação, contexto técnico, catálogo e guia do Forge.
+- **Trabalho** — prova descartável em build/f67 na branch feat/f6-perfis-servidor. Atualizados [F6](fase-6.md#resultado-e-decisão-da-f67), [contexto técnico](harness/mc-mod-downloader.md#f67--prova-isolada-do-forge-1201), roteiro e histórico. Sem mudanças em mod ou na CI.
+- **Decisão** — viável com build isolado. ForgeGradle 7.0.42 recusou Gradle 9.2.1 em mdk921.log. Usar 9.8.2 no laboratório. Não incluir Forge na matriz de suporte.
+- **Evidências** — mdk982.log e retry.log registram timeouts. Após conferir o JAR universal e completar o cache, stock.log registra o MDK original aprovado. Corrigido o caminho do script de inicialização em relação ao MDK. combined.log registra compilação, renameJar e manifesto em Java 17 a partir do JAR. regression.log e rerun.log registram build e matriz com quatro alvos. XMLs somam 842 aprovações, sete omissões e zero falhas.
+- **Limites e próximo passo** — exemplo de laboratório sem leitor Forge nem integração funcional. Sem smoke em jogo nesta entrega. Seguir para F6.8 e planejar o porte separadamente.
+
+### 2026-12-31 — Base F6.6 registrada e F6.7 em andamento
+
+- **Objetivo e referências** — preservar a F6.6 e avaliar Java 17. Consultados AGENTS, índice, roteiro, histórico, F6, validação, contexto técnico e referências Forge da [avaliação](fase-6.md#f67--avaliação-inicial-do-java-17).
+- **Trabalho** — primeiro commit local f26fe42, 162 arquivos na feat/f6-perfis-servidor. Mantida a linha vazia preexistente no fim de PlatformScreen.java do 26. Depois do commit, atualizados F6, roteiro e histórico.
+- **Decisão** — manter a matriz atual. Substituições experimentais apenas em build/f67.
+- **Verificação** — git fsck --full e árvore limpa após o commit. Com javac 21, core passou em release 17. O conjunto core e common passou em 21, falhou em cinco pontos em 17 e passou em 17 com cópias adaptadas. Sem execução em JVM 17, testes funcionais ou regressão nesta etapa.
+- **Próximo passo** — verificar MDK, Gradle e empacotamento antes de decidir o porte.
+
 ### 2026-12-31 — F6.6 · Homologação funcional local do Fabric concluída
 
 - **Objetivo e referências** — repetir a homologação da F6.5 no Fabric 0.20.1 com Minecraft 1.21.1 e Java 21 antes da F6.7. Consultados AGENTS, skill coordenar, índice, roteiro, última entrada, requisitos, validação, contexto técnico, F6, README do mod, metadados do Modrinth e classes do jogo mapeadas pelo Loom.

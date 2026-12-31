@@ -1,6 +1,6 @@
 # Roteiro de desenvolvimento
 
-**Estado atual** — [F6 em andamento](fase-6.md) com [homologação funcional local](fase-6.md#homologação-funcional-local) do Minecraft 26.1.2 com NeoForge 26.1.2.130 e Java 25. O [Fabric Loader 0.20.1](fase-6.md#homologação-funcional-do-fabric) passou pela homologação local em Minecraft 1.21.1. Os três alvos NeoForge continuam na regressão. Explorar usa apenas o Modrinth. A pedido do usuário, o CurseForge fica oculto e V14 permanece pendente, sem bloquear os perfis. Consulte o [histórico](historico.md).
+**Estado atual** — A [avaliação da F6.7](fase-6.md#resultado-e-decisão-da-f67) foi concluída. Forge ainda não está disponível. O próximo passo é a F6.8 com os quatro alvos atuais. [F6 em andamento](fase-6.md) com [homologação funcional local](fase-6.md#homologação-funcional-local) do Minecraft 26.1.2 com NeoForge 26.1.2.130 e Java 25. O [Fabric Loader 0.20.1](fase-6.md#homologação-funcional-do-fabric) passou pela homologação local em Minecraft 1.21.1. Os três alvos NeoForge continuam na regressão. Explorar usa apenas o Modrinth. A pedido do usuário, o CurseForge fica oculto e V14 permanece pendente, sem bloquear os perfis. Consulte o [histórico](historico.md).
 
 Use os estados **Pendente**, **Em andamento**, **Bloqueada** e **Concluída**. Ao mudar o estado, atualize o resumo acima e vincule a evidência no [histórico](historico.md). As referências R e V apontam para [requisitos](requisitos.md) e [validação](validacao.md).
 
@@ -83,5 +83,5 @@ Se a consulta não funcionar antes da rejeição, registrar o bloqueio e as alte
 - [x] F6.5 · [Homologar o 26 em launcher](fase-6.md#homologação-funcional-local) com entrada no mundo em servidor local offline, instalação e atualização pelo Modrinth e dez telas em pt-BR e en-US.
 - [x] F6.6 · [Adicionar Fabric Loader 0.20.1 em 1.21.1](fase-6.md#f66--fabric-em-1211) com leitor, artefato remapeado, testes próprios e regressão dos três NeoForge.
 - [x] F6.6 · [Homologar Fabric com Lithium](fase-6.md#homologação-funcional-do-fabric) pelo launcher, com instalação, atualização, backup, login local e dez telas em pt-BR e en-US.
-- [ ] F6.7 · Reavaliar custo do Forge 1.20.1 e Java 17 antes do porte.
+- [x] F6.7 · [Avaliar Forge 1.20.1 e Java 17](fase-6.md#resultado-e-decisão-da-f67). Prova aprovada em build isolado. Porte e homologação pendentes.
 - [ ] F6.8 · Consolidar a matriz automatizada de regressão por combinação aprovada.
