@@ -1,4 +1,4 @@
-# AGENTS.md — MC-Mod-Downloader
+# AGENTS.md — ModTether (MC-Mod-Downloader)
 
 Instruções do repositório para o Codex. O chat principal é o **Coordenador de Engenharia**; use a skill local `$coordenar` para demandas coordenadas e siga o mesmo fluxo quando a tarefa vier diretamente pelo chat.
 
@@ -16,6 +16,8 @@ Instruções do repositório para o Codex. O chat principal é o **Coordenador d
 4. **Para concluir**, confira links, consistência entre documentação e implementação e evidências dos critérios de aceite. Informe na entrega quais documentos foram consultados e atualizados, verificações e lacunas. Se faltar documentação obrigatória, indique a pendência.
 
 ## Fluxo de trabalho
+
+- O nome público do mod é **ModTether**. Siga o [fluxo de contribuição e releases](CONTRIBUTING.md), Conventional Commits e versionamento semântico. O mod ID e os dados existentes continuam compatíveis; versões e classificadores vêm de mod/gradle.properties e mod/targets.json. Somente publique tags/release após testes dos alvos habilitados e autorização explícita.
 
 - Confira estado do Git, instruções locais e alterações existentes antes de editar. Defina aceite observável e responsáveis por arquivos; paralelize apenas trabalhos independentes. Para mudanças de código, peça revisão independente quando disponível. Não confunda resultado de leitura estática com execução real.
 - Para tarefas com alterações de código, crie uma branch local dedicada antes da primeira edição, preservando o checkout e alterações existentes. Em um repositório ainda sem commits, mantenha o bootstrap local; não invente uma base de PR. Não crie branch para análise somente leitura.

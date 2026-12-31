@@ -18,6 +18,13 @@ Copie o bloco abaixo para o início de **Registros**. Em uma tarefa somente de l
 
 ## Registros
 
+### 2026-12-31 — Preparação da primeira beta pública (ModTether)
+
+- **Objetivo** — publicar a primeira beta no GitHub com nome público próprio, SemVer, Conventional Commits e automação de releases. Consultados AGENTS, índice, roteiro, F6, histórico, contexto técnico e guia do mod.
+- **Trabalho** — preservada a avaliação local F6.7 em commit separado. Nome público ModTether, versão 0.1.0-beta.1 em gradle.properties, JAR por combinação exata, mantendo ID mcmoddownloader, perfis e configuração. Metadados e probes atualizados, README público, changelog, política de contribuição e release por tag com conjunto completo e SHA-256.
+- **Verificação** — a primeira matriz descobriu uma corrida de sincronização no teste SwapLocalTest: o estado APPLIED era visível antes que o helper soltasse client.lock. Os testes agora aguardam também a liberação da trava e o fim do journal, sem mudar a proteção em produção. Segunda matriz, Java 25 e 21, 842 aprovações, 7 omissões por symlink indisponível, zero falhas; quatro JARs standalone verificados por metadados e bytecode. Actionlint 1.7.12 aprovou o workflow. Nenhum novo login em jogo nesta entrega; a CI remota ainda não foi observada.
+- **Limites** — não há suporte Forge comum nem CurseForge real nesta beta. Não há alteração de servidor/instância pessoal. A licença All Rights Reserved existente permanece a mesma.
+
 ### 2026-12-31 — F6.7 · Avaliação técnica do Forge concluída
 
 - **Objetivo e referências** — conferir MDK, empacotamento e custo do porte. Consultados AGENTS, skill coordenar, índice, roteiro, histórico, F6, validação, contexto técnico, catálogo e guia do Forge.

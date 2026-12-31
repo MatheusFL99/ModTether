@@ -1,6 +1,8 @@
-# MC Mod Downloader
+# ModTether (MC Mod Downloader)
 
 O mod permite identificar e baixar as versões exigidas por um servidor, preservando os mods pessoais. O jogador também pode gerenciar a instância pelo menu do Minecraft.
+
+A partir de 0.1.0-beta.1, o nome público é **ModTether**. O mod ID e os caminhos de configuração continuam os mesmos. Consulte o [README](../README.md), [changelog](../CHANGELOG.md) e [fluxo de releases](../CONTRIBUTING.md).
 
 ## Início de cada tarefa
 
