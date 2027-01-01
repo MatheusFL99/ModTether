@@ -5,6 +5,7 @@ Os cenários abaixo definem o aceite futuro dos [requisitos](requisitos.md). Os 
 | ID | Cenário | Resultado esperado |
 | --- | --- | --- |
 | V01 | Servidor exige Create 6.0.10 e cliente sem Create | Exibir nome, versão e opção de instalação antes de perder a oportunidade de diagnóstico. |
+| V01a | NeoForge 1.21.1 rejeita canais de Deep Seas e High Seas sem versão confirmada | Agrupar canais repetidos, mostrar os nomes, permitir revisar um único projeto, cancelar e recuperar a tela original. Não interceptar ausência do lado servidor ou ID já carregado. |
 | V02 | Cliente com Create 6.0.9 ou versão superior à exigida | Mostrar ambas as versões e oferecer a direção correta da troca, sem presumir rejeição. |
 | V03 | Versões coincidentes e mod visual exclusivo do cliente | Prosseguir sem solicitar alterações e preservar o mod visual. |
 | V04 | Servidor com mod exclusivo, opcional ou de lado desconhecido | Nenhum deles aparece como exigência automática. |
@@ -16,6 +17,7 @@ Os cenários abaixo definem o aceite futuro dos [requisitos](requisitos.md). Os 
 | V10 | Hash divergente, interrupção ou limite de requisições | Interromper com diagnóstico e preservar os arquivos ativos. |
 | V11 | Falha durante a substituição ou arquivo bloqueado | Restaurar o conjunto anterior ou manter a troca pendente sem deixar duas versões ativas. |
 | V12 | Jogador aceita a correção e reinicia | Confirmar versão efetivamente carregada e entrada real no servidor com o cliente corrigido. |
+| V12a | Instalação em uma instância do Prism | Aguardar confirmação do auxiliar e clique do jogador. Reabrir a mesma instância só após saída e APPLIED. Nunca relançar em rollback, troca pendente ou mudança de processo. Repetir no Create+ completo. |
 | V13 | Pesquisa e gerenciamento dentro do jogo | Filtrar por loader e jogo, escolher versão, revisar a fila, cancelar, gerenciar instalados e comparar e sincronizar por servidor salvo. |
 | V14 | **Pendente** · Mesmo projeto em duas fontes ou distribuição restrita | Mostrar a origem, evitar instalação duplicada e orientar obtenção manual quando aplicável. |
 | V15 | Perfis locais por servidor salvo | Manter seleções independentes por endereço e porta. Comparar, editar e excluir com confirmação, preservando mods pessoais, fila e transações. |

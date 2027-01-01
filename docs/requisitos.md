@@ -11,6 +11,10 @@
 | R05 | Oferecer um gerenciador dentro do Minecraft. | O jogador consegue pesquisar, baixar e gerenciar mods da instância sem precisar entrar em um servidor. |
 | R06 | Manter e alternar perfis locais por servidor salvo. | Salvar, comparar, editar e excluir preferências sem alterar mods. Aplicar versões locais em ação separada com revisão, backup e reinício. |
 
+### Recuperação após rejeição em R03
+
+No NeoForge 1.21.1, agrupar canais ausentes no cliente por ID, preservar o erro original e permitir buscar, escolher a versão e instalar na instância atual. Sem versão confirmada pelo servidor, distinguir o resultado do catálogo de uma exigência exata. Oferecer reinício opcional da mesma instância pelo Prism Launcher após concluir a instalação.
+
 ## Fluxo proposto para a primeira versão
 
 1. Ao clicar em **Entrar**, o cliente consulta os requisitos do servidor. Sem suporte ao protocolo, mantém a conexão convencional. Uma falha na consulta deve ser distinguida de compatibilidade confirmada.

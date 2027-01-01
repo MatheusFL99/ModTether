@@ -23,6 +23,7 @@ The Fabric build does not require Fabric API. The manager runs on the client; in
 
 - Browse and download matching versions from Modrinth, including required dependencies.
 - Compare declared server requirements before login, with a confirmation step before downloads.
+- On NeoForge 1.21.1, look up missing client mods after a channel rejection. Check the required version with the server administrator before installing.
 - Install, update, enable, disable, pin and remove mods; review file changes and restore backups.
 - Store and exchange local server profiles, preserving personal mods by default.
 - Check file hashes and apply file changes after Minecraft closes.
@@ -34,6 +35,7 @@ The Fabric build does not require Fabric API. The manager runs on the client; in
 2. Coloque-o na pasta `mods` da instância e abra o Minecraft.
 3. Abra **Gerenciador** no menu principal. Confira a revisão antes de baixar ou alterar arquivos.
 4. Para sincronizar com um servidor, o administrador precisa publicar os requisitos pelo ModTether.
+5. No NeoForge 1.21.1, se a conexão for recusada por canais ausentes, você também pode buscar o mod no Modrinth. Confira a versão com o administrador, revise a instalação e tente entrar novamente após reiniciar.
 
 Consulte o [guia completo](mod/README.md) para configurações, perfis, consentimento, backups e recuperação. O CurseForge permanece oculto nesta beta. Nem toda modificação é obrigatória nos dois lados; o administrador precisa confirmar as exigências. O inventário local não é enviado ao servidor de jogo. Consultas ao Modrinth podem enviar hashes de arquivos conforme o fluxo de revisão.
 

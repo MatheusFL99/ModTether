@@ -2,6 +2,12 @@
 
 Consulte os [requisitos](../requisitos.md) para o comportamento esperado e o [roteiro](../roteiro.md) para o estado da implementação.
 
+## Recuperação por canais e reinício pelo Prism em 31/12/2026
+
+Nos dois alvos FML 4, o mixin cliente `MismatchAccessor` expõe os componentes de rejeição ao [tratador](../../mod/platforms/neoforge-1.21.1/src/fml4/java/dev/mcmoddownloader/client/MissingChannels.java). Apenas a chave estruturada de ausência no cliente produz sugestões para IDs ausentes. O nome exibido serve para a busca consentida. A tela exige correspondência única de título na página consultada, tolerando sufixos de pré-lançamento. A revisão exige projeto e arquivo confirmados pelo Modrinth, sem substituições. Antes de agendar, verifica o ID direto do JAR e as dependências. O inventário aditivo valida coordenadas JarJar afetadas, inclusive descendentes, e recusa troca de bibliotecas existentes ou seleção ambígua.
+
+O auxiliar de instalação confirma o processo pai do jogo e a pasta canônica `instances/<id>/.minecraft` ou `instances/<id>/minecraft`. O auxiliar captura em memória a identidade e o SHA-512 do executável enquanto o pai direto está vivo. Com consentimento e após aplicar a transação, revalida a identidade se o processo continuar vivo; se ele encerrar junto do jogo, verifica o executável capturado por hash e usa [a CLI do Prism](https://prismlauncher.org/wiki/getting-started/command-line-interface/) com `--dir` e `--launch`. Não copia argumentos de autenticação. Sem confirmação do auxiliar ou com layout diferente, o reinício é manual. [Reprodução e limites](../fase-3.md#recuperação-após-rejeição).
+
 ## Fundação adotada em 29/12/2026
 
 O [projeto do mod](../../mod/README.md) usa Minecraft Java 1.21.1, NeoForge 21.1.269, Java 21, Gradle 9.2.1 e ModDevGradle 2.0.151. Mantivemos a combinação validada em [F0](../fase-0.md) para isolar a mudança de arquitetura. Os [metadados](../../mod/platforms/neoforge-1.21.1/src/main/resources/META-INF/neoforge.mods.toml) exigem essas versões exatas de jogo e NeoForge. Ampliar a faixa depende de uma matriz de testes. O wrapper fixa o [SHA-256 oficial da distribuição](https://gradle.org/release-checksums/). O build não depende do projeto experimental.

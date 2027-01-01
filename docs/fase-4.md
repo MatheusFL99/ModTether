@@ -2,6 +2,20 @@
 
 O gerenciador de [R05](requisitos.md) permite instalar e trocar versões sem entrar em servidor e sincronizar requisitos pela lista salva. O [guia do jogador](../mod/README.md) apresenta as telas. As evidências desta página sustentam a conclusão da F4 no [roteiro](roteiro.md).
 
+## Regressão do menu no NeoForge
+
+O ModTether divide a linha visível de **Mods** do NeoForge ou do Better ModList. Identifica o botão pela chave de tradução principal, mesmo com uma contagem anexada ao texto. Quando a linha já está dividida, usa a de **Realms** se estiver visível e livre. Antes de desenhar o menu, acompanha a posição do botão escolhido e reaplica a divisão se a largura voltar a 200. Cada botão ocupa 98 unidades, com quatro de intervalo.
+
+Para reproduzir o caso da captura do Create+, prepare o [cliente isolado](../mod/README.md) e execute `./mod/gradlew.bat -p mod --offline --console=plain -Psmoke :neoforge-1.21.1-268:runClient`. O [ensaio](../mod/src/smoke/java/dev/mcmoddownloader/smoke/ClientSmoke.java) oculta o botão original dez unidades acima do substituto visível, restaura a largura de 200 do substituto e desloca a linha duas unidades para cima. No quadro seguinte, verifica larguras, alinhamento, intervalo e interseções com outros controles visíveis. Abre o gerenciador por coordenadas e volta ao título. Repita com `:neoforge-1.21.1:runClient` para o patch 21.1.269.
+
+### Verificação no Create+ em 01/01/2027
+
+No cliente do [servidor dedicado local](fase-3.md#create-em-servidor-dedicado-local), a captura `build/world-lab/return.png` mostrou **Mod manager** sobre **Realms** e **Mods**. A medição em 854 × 480 confirmou que o Better ModList 21.1.5 mantinha o botão original oculto em Y=158 e criava o visível em Y=168. O ensaio anterior aceitava o par com o botão oculto. Com a correção, **Mods** e **Mod manager** ficaram em Y=168, com **Realms** em Y=144.
+
+No Prism, com Create+ e NeoForge 21.1.268, redimensionamos a mesma janela em sequência para 854 × 480, 640 × 480, 1024 × 576, 1280 × 720, 1600 × 900 e novamente 854 × 480. As escalas automáticas foram 2 e 3. Em cada etapa, a sonda verificou os retângulos dos controles visíveis e o destino de cada coordenada de interface em **Realms**, **Mods** e **Mod manager** antes de abrir as telas e após cada retorno. Os cliques centrais abriram **Mods** e o gerenciador. O teste interceptou a abertura de Realms antes de entrar no serviço. O aviso do Quark continua visível sobre parte da borda dos botões, sem capturar cliques.
+
+Evidências locais em `build/menu-lab/`: `baseline.png`, `layout.log`, `checks.txt`, `check-*.png`, `MenuProbe.java`, `smoke.log` e `regression.log`. A sonda é exclusiva da cópia descartável e fica fora do JAR distribuído.
+
 ## Ensaio de V13 em 29/12/2026
 
 Windows 11, Minecraft 1.21.1, NeoForge 21.1.269, Java 21 e classes de desenvolvimento. O [teste gráfico](../mod/src/smoke/java/dev/mcmoddownloader/smoke/ManagerSmoke.java) usou os botões reais do cliente e o serviço do Modrinth. O teste só confirma um lote de um arquivo se a revisão mostrar o projeto `LNytGWDc`, a versão esperada e o SHA-512 fixado.

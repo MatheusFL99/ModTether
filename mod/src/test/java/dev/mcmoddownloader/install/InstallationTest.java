@@ -188,6 +188,85 @@ class InstallationTest {
         assertEquals("NONE", Swap.status(game));
     }
 
+    @Test void missingChannelRecoveryAddsTheSelectedIdWithoutAssumingItsVersion() throws Exception {
+        Files.delete(old);
+        var catalog = catalogProvider(jar("create", "6.0.10"), "Create", jar("support", "1"));
+        var selected = catalog.identify(hash).artifact();
+        var local = new ModInventory(Map.of("minecraft", TARGET.minecraft(), "neoforge", TARGET.loaderVersion(), "visual", "1"));
+        var before = Swap.snapshot(game);
+        var plan = Installation.reviewMissing(game, catalog, selected, "create", local,
+                Map.of("visual", visual), Set.of("visual"), null);
+        assertEquals(0, downloads);
+        assertEquals(2, plan.changes().size());
+        assertTrue(plan.changes().stream().allMatch(change -> change.previous() == null && change.differences().isEmpty()));
+        var stage = plan.prepare(null);
+        assertEquals("6.0.10", Metadata.inspect(stage.resolve("server.jar")).mods().get("create"));
+        assertEquals(before, Swap.snapshot(game));
+        assertEquals("NONE", Swap.status(game));
+    }
+
+    @Test void missingChannelIdMustComeFromTheSelectedRootRatherThanItsDependency() throws Exception {
+        Files.delete(old);
+        var catalog = catalogProvider(jar("unrelated", "1"), "Create", jar("create", "6.0.10"));
+        var selected = catalog.identify(hash).artifact();
+        var local = new ModInventory(Map.of("minecraft", TARGET.minecraft(), "neoforge", TARGET.loaderVersion(), "visual", "1"));
+        var before = Swap.snapshot(game);
+        var plan = Installation.reviewMissing(game, catalog, selected, "create", local,
+                Map.of("visual", visual), Set.of("visual"), null);
+        assertThrows(IOException.class, () -> plan.prepare(null));
+        assertEquals(before, Swap.snapshot(game));
+        assertEquals("NONE", Swap.status(game));
+    }
+
+    @Test void missingChannelRecoveryRejectsLoadedOrInvalidIdsBeforeDownload() throws Exception {
+        var catalog = catalogProvider(jar("create", "6.0.10"), "Create", null);
+        var selected = catalog.identify(hash).artifact();
+        var local = new ModInventory(Map.of("minecraft", TARGET.minecraft(), "neoforge", TARGET.loaderVersion(), "create", "6.0.11", "visual", "1"));
+        for (String id : new String[] {"create", "../create", "", null}) {
+            assertThrows(IOException.class, () -> Installation.reviewMissing(game, catalog, selected, id, local,
+                    Map.of("create", old, "visual", visual), Set.of("create", "visual"), null));
+        }
+        assertEquals(0, downloads);
+        assertEquals("NONE", Swap.status(game));
+    }
+
+    @Test void missingChannelRecoveryPreservesLoadedWrappersAndRechecksTheirHashes() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue("4".equals(dev.mcmoddownloader.core.BuildPlatform.FML_VERSION));
+        Files.delete(old);
+        var wrapper = Files.writeString(game.resolve("mods/library wrapper.jar"), "loaded opaque archive");
+        var local = new ModInventory(Map.of("minecraft", TARGET.minecraft(), "neoforge", TARGET.loaderVersion(), "visual", "1", "wrapped", "2"));
+        var baseline = NeoForgeBaseline.capture(game, local, List.of());
+        var catalog = catalogProvider(jar("create", "6.0.10"), "Create", null);
+        var selected = catalog.identify(hash).artifact();
+        var before = Swap.snapshot(game);
+        assertThrows(IOException.class, () -> Installation.reviewMissing(game, catalog, selected, "create", local,
+                Map.of("visual", visual), Set.of("visual"), null));
+        var plan = Installation.reviewMissing(game, catalog, selected, "create", local,
+                Map.of("visual", visual), Set.of("visual"), baseline);
+        var stage = plan.prepare(null);
+        assertEquals(hash, Swap.sha512(stage.resolve("server.jar")));
+        assertEquals(before, Swap.snapshot(game));
+        Files.writeString(wrapper, "changed since review");
+        assertThrows(IOException.class, () -> plan.schedule(stage));
+        assertEquals("NONE", Swap.status(game));
+    }
+
+    @Test void loadedWrapperRecoveryAlsoRequiresTheSelectedRootToSupplyTheMissingId() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue("4".equals(dev.mcmoddownloader.core.BuildPlatform.FML_VERSION));
+        Files.delete(old);
+        Files.writeString(game.resolve("mods/library wrapper.jar"), "loaded opaque archive");
+        var local = new ModInventory(Map.of("minecraft", TARGET.minecraft(), "neoforge", TARGET.loaderVersion(), "visual", "1", "wrapped", "2"));
+        var baseline = NeoForgeBaseline.capture(game, local, List.of());
+        var catalog = catalogProvider(jar("unrelated", "1"), "Create", jar("create", "6.0.10"));
+        var selected = catalog.identify(hash).artifact();
+        var before = Swap.snapshot(game);
+        var plan = Installation.reviewMissing(game, catalog, selected, "create", local,
+                Map.of("visual", visual), Set.of("visual"), baseline);
+        assertThrows(IOException.class, () -> plan.prepare(null));
+        assertEquals(before, Swap.snapshot(game));
+        assertEquals("NONE", Swap.status(game));
+    }
+
     @Test void catalogReplacementConfirmsProjectAndPreservesActiveFilesUntilScheduled() throws Exception {
         var catalog = catalogProvider(jar("create", "6.0.10"), "Create", null);
         var before = Swap.snapshot(game);

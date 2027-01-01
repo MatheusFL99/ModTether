@@ -203,8 +203,26 @@ public final class Installation {
         return reviewCatalog(game, provider, external ? new CurseForge() : null, selected, inventory, owners, direct);
     }
 
+    /** A rejected channel identifies an absent ID, but supplies no trusted internal version. */
+    public static Installation reviewMissing(Path game, Modrinth provider, Modrinth.Artifact selected, String missingId,
+            ModInventory inventory, Map<String, Path> owners, Set<String> direct, NeoForgeBaseline baseline) throws IOException {
+        if (selected == null) throw new IOException("Selecione uma versão do catálogo.");
+        if (missingId == null || !missingId.matches("[a-z][a-z0-9_-]{1,63}")) {
+            throw new IOException("O mod ausente não tem um ID válido.");
+        }
+        if (inventory.versionOf(missingId).isPresent()) throw new IOException("O mod indicado já está carregado.");
+        return reviewCatalog(game, provider, null, List.of(new Selection(selected, null)), inventory, owners, direct,
+                baseline, Map.of(selected.filename(), Set.of(missingId)));
+    }
+
     static Installation reviewCatalog(Path game, Modrinth provider, CurseForge curseForge, List<Selection> selected,
             ModInventory inventory, Map<String, Path> owners, Set<String> direct) throws IOException {
+        return reviewCatalog(game, provider, curseForge, selected, inventory, owners, direct, null, Map.of());
+    }
+
+    private static Installation reviewCatalog(Path game, Modrinth provider, CurseForge curseForge, List<Selection> selected,
+            ModInventory inventory, Map<String, Path> owners, Set<String> direct, NeoForgeBaseline baseline,
+            Map<String, Set<String>> requestedIds) throws IOException {
         if (selected == null || selected.isEmpty() || selected.size() > 128) throw new IOException("Seleção do catálogo vazia ou grande demais.");
         var roots = new LinkedHashMap<String, Modrinth.Artifact>();
         var projects = new HashSet<String>();
@@ -223,9 +241,13 @@ public final class Installation {
             }
         }
         var mods = checkFolder(game);
-        var snapshot = checkedSnapshot(game, owners);
+        var snapshot = baseline == null ? checkedSnapshot(game, owners) : baseline.checked(game, inventory, owners);
+        boolean baselineOnly = baseline != null && !owners.values().stream().map(path -> path.getFileName().toString())
+                .collect(java.util.stream.Collectors.toSet()).equals(snapshot.keySet());
         if (roots.keySet().stream().anyMatch(snapshot::containsValue)) throw new AlreadyInstalled();
-        LocalMods.checkDisabled(game, roots.keySet(), Set.of());
+        var required = new HashSet<String>();
+        requestedIds.values().forEach(required::addAll);
+        LocalMods.checkDisabled(game, roots.keySet(), required);
         for (var entry : sources.entrySet()) {
             curseForge.verify(entry.getValue());
             var match = provider.match(entry.getValue());
@@ -256,10 +278,14 @@ public final class Installation {
             previous.put(selection.artifact().sha512(), file);
         }
         var preservedIds = new HashMap<String, Set<String>>();
-        for (var artifact : roots.values()) preservedIds.put(artifact.filename(), new HashSet<>());
+        for (var artifact : roots.values()) {
+            preservedIds.put(artifact.filename(), new HashSet<>(requestedIds.getOrDefault(artifact.filename(), Set.of())));
+        }
         var platform = new HashMap<>(inventory.versions());
         var retained = new LinkedHashMap<Path, String>();
-        for (var owner : owners.entrySet()) {
+        if (baselineOnly) {
+            snapshot.forEach((name, hash) -> retained.put(mods.resolve(name), hash));
+        } else for (var owner : owners.entrySet()) {
             var file = owner.getValue();
             if (!mods.equals(file.getParent())) throw new IOException("Mod externo à instância.");
             if (file.equals(owners.get("mcmoddownloader"))) continue;
@@ -270,7 +296,9 @@ public final class Installation {
                 }
             } else retained.put(file, snapshot.get(file.getFileName().toString()));
         }
-        var artifacts = provider.resolveCatalog(List.copyOf(roots.keySet()), List.copyOf(retained.values()));
+        var artifacts = requestedIds.isEmpty()
+                ? provider.resolveCatalog(List.copyOf(roots.keySet()), List.copyOf(retained.values()))
+                : provider.resolve(List.copyOf(roots.keySet()), List.copyOf(retained.values()));
         if (artifacts.isEmpty() || artifacts.size() > 128 || !artifacts.containsAll(roots.values())) {
             throw new IOException("O catálogo não confirmou a identidade completa de todas as versões selecionadas.");
         }
@@ -283,7 +311,7 @@ public final class Installation {
         }
         preservedIds.replaceAll((filename, ids) -> Set.copyOf(ids));
         return new Installation(game, provider, List.copyOf(retained.keySet()), snapshot, platform, null, changes, items,
-                Set.copyOf(roots.values()), preservedIds, curseForge, null, false);
+                Set.copyOf(roots.values()), preservedIds, curseForge, baseline, baselineOnly);
     }
 
     /** Called only after approval. This step never starts the helper or touches active files. */
@@ -403,17 +431,16 @@ public final class Installation {
         }
         Map<String, String> predicted;
         if (baselineOnly) {
-            predicted = loadedBaseline.verify(downloads, identities);
+            predicted = verifyLoadedBaseline(downloads, identities);
         } else {
             try {
                 predicted = Metadata.verify(downloads, retained, platform, identities);
             } catch (IOException original) {
                 if (loadedBaseline == null) throw original;
-                // Preserve the standard validator for nested or otherwise complex
-                // additions on ordinary packs. The extra path only uses the real
-                // loaded graph for plain additive changes; it cannot replace files.
+                // The fallback checks additions against the loaded graph and
+                // preserves existing archives, including affected JarJar selections.
                 try {
-                    predicted = loadedBaseline.verify(downloads, identities);
+                    predicted = verifyLoadedBaseline(downloads, identities);
                 } catch (IOException blocked) {
                     blocked.addSuppressed(original);
                     throw blocked;
@@ -439,6 +466,18 @@ public final class Installation {
         receipt.add("files", sources);
         Files.writeString(stage.getParent().resolve(manifest == null ? "catalog.json" : "return.json"), receipt.toString(), StandardOpenOption.CREATE_NEW);
         return stage;
+    }
+
+    private Map<String, String> verifyLoadedBaseline(Map<Path, Map<String, String>> downloads,
+            Map<Path, Set<String>> identities) throws IOException {
+        // Missing-channel recovery requires the chosen root itself to supply the ID.
+        // Keep version checks in downloads and all additive graph checks in the baseline.
+        for (var entry : identities.entrySet()) {
+            if (!Metadata.inspect(entry.getKey()).direct().containsAll(entry.getValue())) {
+                throw new IOException("O arquivo selecionado não contém os mods ausentes esperados.");
+            }
+        }
+        return loadedBaseline.verify(downloads, Map.of());
     }
 
     public void schedule(Path stage) throws IOException {

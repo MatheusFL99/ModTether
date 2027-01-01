@@ -225,6 +225,19 @@ class ModrinthCatalogTest {
         assertEquals(1, provider().releases("Project").size());
     }
 
+    @Test void oldFilenameWithSpacesDoesNotBlockOtherVersionsOrAuthorizeDownloads() throws Exception {
+        var old = version("Old", "2025-01-01");
+        var file = old.getAsJsonArray("files").get(0).getAsJsonObject();
+        file.addProperty("filename", "Old release.jar");
+        file.addProperty("url", "https://cdn.modrinth.com/data/Project/versions/Old/Old%20release.jar");
+        releases(old, version("Current", "2026-01-01"));
+        var results = provider().releases("Project");
+        assertEquals(1, results.size());
+        assertEquals("Current.jar", results.getFirst().artifact().filename());
+        assertThrows(IllegalArgumentException.class, () -> new Modrinth.Artifact("Project", "Old",
+                "Old release.jar", 123, "a".repeat(128), URI.create(file.get("url").getAsString())));
+    }
+
     @Test void releasesRejectOtherIdentityDuplicatePrimaryAndUntrustedUrl() {
         var provider = provider();
         var version = version("Version", "2026-01-01"); version.addProperty("project_id", "Other");

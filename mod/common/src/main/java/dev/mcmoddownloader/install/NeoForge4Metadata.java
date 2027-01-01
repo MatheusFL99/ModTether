@@ -86,18 +86,85 @@ final class NeoForge4Metadata implements Metadata.Reader {
     private record Embedded(String hash, String version, String constraint, Parsed content) {}
     private record Requirement(Path file, Map<String, String> expected) {}
 
+    record Addition(Map<String, String> mods, List<Dependency> dependencies) {}
+
+    /** Resolve new JarJar candidates while keeping every already selected archive intact. */
+    static Addition verifyAdditions(Map<Path, Map<String, String>> downloads, List<Path> retained,
+            Map<String, String> inventory) throws IOException {
+        var original = new Context("CLIENT");
+        var direct = new ArrayList<Set<String>>();
+        try {
+            var context = new Context("CLIENT");
+            context.additive = true;
+            for (var entry : inventory.entrySet()) context.add(entry.getKey(), entry.getValue(), "inventário carregado");
+            context.downloaded.addAll(downloads.keySet());
+            for (var entry : downloads.entrySet()) {
+                if (context.file(entry.getKey(), entry.getValue()).isEmpty()) {
+                    throw failure("A adição não fornece mods NeoForge diretos.");
+                }
+            }
+            original.requestedCoordinates = Set.copyOf(context.embedded.keySet());
+            for (Path path : context.embedded.isEmpty() ? List.<Path>of() : retained) {
+                ZipFile archive;
+                try {
+                    archive = new ZipFile(path.toFile());
+                } catch (java.util.zip.ZipException opaqueLoadedFile) {
+                    // A non-ZIP wrapper cannot contribute a JarJar index.
+                    continue;
+                }
+                try (var zip = archive) {
+                    original.parseEmbedded(name -> {
+                        var entry = zip.getEntry(name);
+                        if (entry == null) return null;
+                        try (var input = zip.getInputStream(entry)) {
+                            return original.bounded(input, name.endsWith(".jar") ? MAX_NESTED_JAR : MAX_METADATA);
+                        }
+                    }, path, path.getFileName().toString(), 0);
+                }
+                // A transformed root may be unreadable, while its unchanged JarJar index
+                // still participates in candidate selection. Only proven direct roots
+                // can take precedence over a new embedded copy.
+                var root = new Context("CLIENT");
+                try {
+                    root.file(path, Map.of());
+                    var declared = root.roots.getFirst().mods();
+                    if (!declared.isEmpty() && declared.entrySet().stream()
+                            .allMatch(entry -> entry.getValue().equals(inventory.get(entry.getKey())))) {
+                        direct.add(Set.copyOf(declared.keySet()));
+                    }
+                } catch (IOException | RuntimeException unsupportedRoot) {
+                    // Its loaded IDs remain protected by the immutable inventory.
+                }
+            }
+            context.preserved = original.selectEmbedded();
+            context.preservedDirect = List.copyOf(direct);
+            original.embedded.forEach((coordinate, candidates) -> context.embedded
+                    .computeIfAbsent(coordinate, ignored -> new ArrayList<>()).addAll(candidates));
+            context.resolve();
+            context.check();
+            return new Addition(Map.copyOf(context.mods), List.copyOf(context.dependencies));
+        } catch (RuntimeException invalid) {
+            throw new IOException("Metadados da adição inválidos ou não suportados", invalid);
+        }
+    }
+
     private static final class Context {
         final String side;
         final Map<String, String> mods = new LinkedHashMap<>();
         final List<Dependency> dependencies = new ArrayList<>();
         final Map<String, List<Embedded>> embedded = new LinkedHashMap<>();
         final Map<String, Parsed> nestedByHash = new HashMap<>();
+        final Set<String> traversedIndices = new HashSet<>();
         final List<Parsed> roots = new ArrayList<>();
         final List<Requirement> expectedFiles = new ArrayList<>();
         final Set<Path> files = new HashSet<>();
         final Set<Path> downloaded = new HashSet<>();
         int jars;
         long read;
+        boolean additive;
+        Map<String, Embedded> preserved = Map.of();
+        List<Set<String>> preservedDirect = List.of();
+        Set<String> requestedCoordinates;
 
         Context(String side) { this.side = side; }
 
@@ -125,6 +192,11 @@ final class NeoForge4Metadata implements Metadata.Reader {
                 while (entries.hasMoreElements()) {
                     if (!names.add(entries.nextElement().getName())) throw failure("Entradas ZIP duplicadas");
                 }
+                if (additive) checkAddition(names, name -> {
+                    var entry = zip.getEntry(name);
+                    if (entry == null) return null;
+                    try (var stream = zip.getInputStream(entry)) { return bounded(stream, MAX_METADATA); }
+                });
                 root = parse(name -> {
                     var entry = zip.getEntry(name);
                     if (entry == null) return null;
@@ -217,8 +289,13 @@ final class NeoForge4Metadata implements Metadata.Reader {
                 throw failure("Tipo de arquivo NeoForge desconhecido: " + fileType);
             }
             var parsed = new Parsed(rootPath, source, java.util.Collections.unmodifiableMap(new LinkedHashMap<>(ownIds)), List.copyOf(ownDependencies));
+            parseEmbedded(archive, rootPath, source, depth);
+            return parsed;
+        }
+
+        void parseEmbedded(Archive archive, Path rootPath, String source, int depth) throws IOException {
             byte[] jarjar = archive.get(JARJAR);
-            if (jarjar == null) return parsed;
+            if (jarjar == null) return;
             var root = JsonParser.parseString(new String(jarjar, StandardCharsets.UTF_8)).getAsJsonObject();
             var children = root.getAsJsonArray("jars");
             if (children == null || children.size() > 128) throw failure("Índice de arquivos embutidos inválido");
@@ -234,16 +311,26 @@ final class NeoForge4Metadata implements Metadata.Reader {
                 if (!group.matches("[A-Za-z0-9._+-]{0,128}") || !artifact.matches("[A-Za-z0-9._+-]{1,128}")
                         || coordinate.length() > 256 || !childDeclarations.add(coordinate + "\0" + path))
                     throw failure("Identificador embutido repetido ou longo demais");
+                byte[] bytes = archive.get(path);
+                if (bytes == null) throw failure("Dependência embutida ausente: " + path);
+                String hash = hash(bytes);
+                String cacheKey = rootPath.toString() + ":" + hash;
+                if (requestedCoordinates != null && !requestedCoordinates.contains(coordinate)) {
+                    // An unaffected container can still hold an affected descendant.
+                    // Traverse its index without interpreting the container's metadata.
+                    if (depth + 1 > 4 || ++jars > 1024) throw failure("Excesso de arquivos embutidos");
+                    if (traversedIndices.add(cacheKey)) {
+                        var nested = nested(bytes);
+                        parseEmbedded(nested::get, rootPath, source + "!/" + path, depth + 1);
+                    }
+                    continue;
+                }
                 var version = child.getAsJsonObject("version");
                 String actual = version.get("artifactVersion").getAsString();
                 String constraint = version.get("range").getAsString();
                 if (!inRange(constraint, actual)) throw failure("Versão embutida fora da faixa");
-                byte[] bytes = archive.get(path);
-                if (bytes == null) throw failure("Dependência embutida ausente: " + path);
-                String hash = hash(bytes);
                 // Inspect each distinct nested archive once, but retain every requesting range.
                 // Repeated hashes from other roots must still record the correct physical provenance.
-                String cacheKey = rootPath.toString() + ":" + hash;
                 Parsed content = nestedByHash.get(cacheKey);
                 if (content == null) {
                     var nested = nested(bytes);
@@ -253,7 +340,23 @@ final class NeoForge4Metadata implements Metadata.Reader {
                 embedded.computeIfAbsent(coordinate, ignored -> new ArrayList<>())
                         .add(new Embedded(hash, actual, constraint, content));
             }
-            return parsed;
+        }
+
+        Map<String, Embedded> selectEmbedded() throws IOException {
+            var result = new LinkedHashMap<String, Embedded>();
+            for (var entry : embedded.entrySet()) {
+                var eligible = new LinkedHashMap<String, Embedded>();
+                for (var candidate : entry.getValue()) {
+                    boolean fits = true;
+                    for (var request : entry.getValue()) {
+                        if (!inRange(request.constraint(), candidate.version())) { fits = false; break; }
+                    }
+                    if (fits) eligible.putIfAbsent(candidate.hash() + ":" + candidate.version(), candidate);
+                }
+                if (eligible.size() != 1) throw failure("Versões embutidas concorrentes exigem revisão manual: " + entry.getKey());
+                result.put(entry.getKey(), eligible.values().iterator().next());
+            }
+            return result;
         }
 
         void resolve() throws IOException {
@@ -265,21 +368,25 @@ final class NeoForge4Metadata implements Metadata.Reader {
                 if (!root.mods().isEmpty()) direct.put(List.copyOf(root.mods().keySet()), root);
             }
             var selected = new HashMap<List<String>, Embedded>();
-            for (var entry : embedded.entrySet()) {
-                var candidates = entry.getValue();
-                var eligible = new LinkedHashMap<String, Embedded>();
-                for (var candidate : candidates) {
-                    boolean fits = true;
-                    for (var request : candidates) {
-                        if (!inRange(request.constraint(), candidate.version())) { fits = false; break; }
-                    }
-                    if (fits) eligible.putIfAbsent(candidate.hash() + ":" + candidate.version(), candidate);
-                }
+            for (var entry : selectEmbedded().entrySet()) {
+                var candidates = embedded.get(entry.getKey());
                 // FML 4 JarJar chooses a candidate satisfying every requested range. Do not
                 // guess its choice if multiple different byte sequences are eligible.
-                if (eligible.size() != 1) throw failure("Versões embutidas concorrentes exigem revisão manual: " + entry.getKey());
-                var choice = eligible.values().iterator().next();
+                var choice = entry.getValue();
                 var parsed = choice.content();
+                if (additive) {
+                    var old = preserved.get(entry.getKey());
+                    if (old != null && (!old.hash().equals(choice.hash()) || !old.version().equals(choice.version()))) {
+                        throw failure("A adição substituiria uma biblioteca embutida carregada: " + entry.getKey());
+                    }
+                    if (!parsed.mods().isEmpty() && preservedDirect.contains(parsed.mods().keySet())) continue;
+                    if (old != null) {
+                        if (!parsed.mods().entrySet().stream().allMatch(mod -> mod.getValue().equals(mods.get(mod.getKey())))) {
+                            throw failure("A seleção embutida original não corresponde ao inventário carregado");
+                        }
+                        continue;
+                    }
+                }
                 if (parsed.mods().isEmpty()) continue;
                 // JarJar gives the direct source priority when its complete mod identity
                 // matches the selected embedded source. A partial overlap still fails.
@@ -326,13 +433,55 @@ final class NeoForge4Metadata implements Metadata.Reader {
                     if (!names.add(name) || names.size() > 30000) throw failure("ZIP embutido inválido");
                     boolean keep = name.equals(TOML) || name.equals(JARJAR) || name.equals(MANIFEST)
                             || name.equals("fabric.mod.json") || name.equals("quilt.mod.json")
-                            || name.equals("META-INF/mods.toml") || name.endsWith(".jar");
+                            || name.equals("META-INF/mods.toml") || name.equals("META-INF/coremods.json")
+                            || additive && name.startsWith("META-INF/services/") && !entry.isDirectory()
+                            || name.endsWith(".jar");
                     if (keep) data.put(name, bounded(zip, name.endsWith(".jar") ? MAX_NESTED_JAR : MAX_METADATA));
                     else discard(zip);
                 }
             }
             if (names.isEmpty()) throw failure("ZIP embutido vazio ou inválido");
+            if (additive) checkAddition(names, data::get);
             return data;
+        }
+
+        void checkAddition(Set<String> names, Archive archive) throws IOException {
+            if (!names.contains(TOML) || names.contains("fabric.mod.json") || names.contains("quilt.mod.json")
+                    || names.contains("META-INF/coremods.json")) {
+                throw failure("Uma adição altera a descoberta de mods; revisão manual necessária.");
+            }
+            var indexed = new HashSet<String>();
+            byte[] index = archive.get(JARJAR);
+            if (index != null) {
+                var children = JsonParser.parseString(new String(index, StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("jars");
+                if (children == null || children.size() > 128) throw failure("Índice embutido inválido");
+                for (var child : children) indexed.add(child.getAsJsonObject().get("path").getAsString());
+            }
+            for (String name : names) {
+                if (name.toLowerCase(Locale.ROOT).endsWith(".jar") && !indexed.contains(name)) {
+                    throw failure("Arquivo embutido não declarado: " + name);
+                }
+                if (!name.startsWith("META-INF/services/") || name.endsWith("/")) continue;
+                String service = name.substring("META-INF/services/".length());
+                // A self-contained mod SPI does not participate in FML discovery.
+                // Loader, language-provider and transformer services remain external
+                // to the archive, or use one of these reserved namespaces.
+                if (!className(service) || reservedService(service) || !names.contains(service.replace('.', '/') + ".class")) {
+                    throw failure("Serviço de descoberta não suportado: " + service);
+                }
+                byte[] providers = archive.get(name);
+                if (providers == null) throw failure("Declaração de serviço ausente");
+                boolean found = false;
+                for (String line : new String(providers, StandardCharsets.UTF_8).split("\\R")) {
+                    String provider = line.split("#", 2)[0].strip();
+                    if (provider.isEmpty()) continue;
+                    if (!className(provider) || reservedService(provider) || !names.contains(provider.replace('.', '/') + ".class")) {
+                        throw failure("Provedor de serviço externo ou inválido");
+                    }
+                    found = true;
+                }
+                if (!found) throw failure("Serviço sem provedor");
+            }
         }
 
         byte[] bounded(InputStream stream, int limit) throws IOException {
@@ -398,6 +547,16 @@ final class NeoForge4Metadata implements Metadata.Reader {
             if (part.isEmpty() || part.equals(".") || part.endsWith(".")) return false;
         }
         return true;
+    }
+
+    private static boolean className(String name) {
+        return name.length() <= 512 && name.matches("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+");
+    }
+
+    private static boolean reservedService(String name) {
+        return List.of("java.", "javax.", "jdk.", "sun.", "cpw.mods.", "net.neoforged.",
+                "net.minecraftforge.", "org.spongepowered.", "org.objectweb.asm.", "com.mojang.")
+                .stream().anyMatch(name::startsWith);
     }
 
     private static List<? extends UnmodifiableConfig> configs(UnmodifiableConfig config, String key) throws IOException {

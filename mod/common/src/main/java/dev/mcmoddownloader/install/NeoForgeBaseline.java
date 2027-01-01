@@ -4,13 +4,10 @@ import dev.mcmoddownloader.core.BuildPlatform;
 import dev.mcmoddownloader.core.ModInventory;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.zip.ZipFile;
 
 /**
  * Local, immutable evidence captured from a successfully loading NeoForge 4 client.
@@ -72,31 +69,10 @@ public final class NeoForgeBaseline {
                 || !files.equals(Swap.snapshot(game))) {
             throw new IOException("A validação do inventário carregado só aceita adições com arquivos originais intactos.");
         }
-        // Never use this path for a new language loader, nested mod, transformer or
-        // Fabric/Connector mod. Such a change requires a full dependency resolution.
-        // A parallel Forge mods.toml is harmless when NeoForge's own descriptor
-        // is present: FML 4 selects neoforge.mods.toml, e.g. Ultimate Factory.
-        var declarations = new ArrayList<Metadata.Dependency>();
-        for (Path path : downloads.keySet()) {
-            try (var zip = new ZipFile(path.toFile())) {
-                if (zip.getEntry("META-INF/neoforge.mods.toml") == null
-                        || zip.getEntry("META-INF/jarjar/metadata.json") != null
-                        || zip.getEntry("fabric.mod.json") != null
-                        || zip.getEntry("quilt.mod.json") != null
-                        || zip.getEntry("META-INF/coremods.json") != null
-                        || zip.stream().anyMatch(entry -> !entry.isDirectory()
-                                && (entry.getName().startsWith("META-INF/services/")
-                                || entry.getName().toLowerCase(Locale.ROOT).endsWith(".jar")))) {
-                    throw new IOException("Uma adição altera a descoberta de mods; revisão manual necessária.");
-                }
-            }
-            var details = Metadata.inspect(path);
-            if (details.direct().isEmpty() || !details.direct().equals(details.mods().keySet())) {
-                throw new IOException("A adição não fornece exclusivamente mods NeoForge diretos.");
-            }
-            declarations.addAll(details.dependencies());
-        }
-        var predicted = Metadata.verify(downloads, List.of(), inventory.versions(), identities);
+        var additions = NeoForge4Metadata.verifyAdditions(downloads,
+                files.keySet().stream().map(name -> game.resolve("mods").resolve(name)).toList(), inventory.versions());
+        var declarations = additions.dependencies();
+        var predicted = additions.mods();
         var added = new HashSet<>(predicted.keySet());
         added.removeAll(inventory.versions().keySet());
         if (added.isEmpty()) throw new IOException("Nenhum ID novo confirmado.");

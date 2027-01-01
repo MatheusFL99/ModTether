@@ -153,7 +153,13 @@ public final class Modrinth {
                 if (!project.equals(string(version, "project_id"))) throw new IOException("Projeto de versão divergente.");
                 if (!"listed".equals(string(version, "status")) || !compatible(version)
                         || !supportsClient(version, sides)) continue;
-                var release = release(version, null);
+                Release release;
+                try {
+                    release = release(version, null);
+                } catch (UnsupportedFilename ignored) {
+                    // Older releases with spaces must not hide other installable versions.
+                    continue;
+                }
                 if (!ids.add(release.artifact().version())) throw new IOException("Versão duplicada no catálogo.");
                 releases.add(release);
             }
@@ -537,6 +543,10 @@ public final class Modrinth {
         if (!Set.of("listed", "archived", "unlisted").contains(status)) throw new IOException("Distribuição da versão indisponível.");
     }
 
+    private static final class UnsupportedFilename extends IOException {
+        UnsupportedFilename() { super("Nome de arquivo não suportado."); }
+    }
+
     private static Artifact artifact(JsonObject version, String hash) throws IOException {
         var matches = new ArrayList<JsonObject>();
         var primaries = new ArrayList<JsonObject>();
@@ -549,8 +559,13 @@ public final class Modrinth {
         if (hash == null) matches = primaries;
         if (matches.size() != 1) throw new IOException("Arquivo ausente ou ambíguo na versão Modrinth.");
         var file = matches.getFirst();
-        return new Artifact(string(version, "project_id"), string(version, "id"), string(file, "filename"),
-                file.get("size").getAsLong(), string(file.getAsJsonObject("hashes"), "sha512"), URI.create(string(file, "url")));
+        String project = string(version, "project_id"), id = string(version, "id");
+        String filename = string(file, "filename");
+        URI url = URI.create(string(file, "url"));
+        if (filename.contains(" ") && filename.matches("[A-Za-z0-9][A-Za-z0-9 ._+~-]{0,179}\\.jar")
+                && !filename.contains("..") && safeCdn(url, project, id, filename)) throw new UnsupportedFilename();
+        return new Artifact(project, id, filename,
+                file.get("size").getAsLong(), string(file.getAsJsonObject("hashes"), "sha512"), url);
     }
 
     public void download(Artifact artifact, Path destination) throws IOException {
