@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "dev.mcmoddownloader.mixin",
   "compatibilityLevel": "JAVA_${targetJava}",
-  "client": ["JoinMultiplayerMixin"],
+  "client": ["JoinMultiplayerMixin"${extraClient}],
   "server": ["StatusResponseMixin"],
   "injectors": { "defaultRequire": 1 }
 }

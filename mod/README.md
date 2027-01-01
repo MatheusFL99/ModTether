@@ -96,6 +96,17 @@ Ao entrar pela lista de servidores ou pela conexão direta, o cliente compara lo
 
 ## Instalação pelo Modrinth
 
+### Quando a conexão já foi recusada
+
+No NeoForge 1.21.1, se faltarem canais de um mod ausente no cliente, o ModTether mostra o nome informado pelo servidor. Vários nomes podem pertencer ao mesmo arquivo. Por exemplo, **Create Deep Seas** e **Create High Seas** fazem parte do mesmo JAR do Deep Seas 3.4.9.
+
+1. Clique em **Buscar no Modrinth**. O jogo consulta o nome exibido. **Erro original** volta aos detalhes do NeoForge.
+2. Confira o autor e escolha a versão usada pelo seu pack. A rejeição por canal não informa a versão exata. **Revisar instalação** envia hashes locais ao Modrinth para verificar dependências.
+3. Confira os arquivos e clique em **Baixar e instalar**. A instalação só adiciona arquivos e exige que o JAR escolhido forneça o ID ausente. Se a busca for ambígua ou falhar, confira o projeto com o administrador.
+4. Escolha **Reiniciar pelo Prism** para fechar o jogo e solicitar a reabertura da mesma instância após a instalação. O launcher pode encerrar junto do jogo; o auxiliar reabre a instância somente se o executável verificado não mudou. Se o botão não aparecer ou a reabertura falhar, aguarde a conclusão e reabra a instância manualmente. Tente entrar novamente no servidor.
+
+### Quando o servidor anuncia versões e arquivos
+
 1. Confira as diferenças. Se todas tiverem identificação de arquivo, **Consultar Modrinth e revisar** envia os hashes dos arquivos exigidos e dos JARs locais preservados ao catálogo. O servidor do jogo não recebe seu inventário. Sem identificação, use **Instalação manual**.
 2. Confira todos os arquivos, dependências, versões, projetos, hashes e backups. **Cancelar** ou Esc na revisão não baixa JARs. Use **Baixar e instalar** somente se confiar nas fontes. A verificação de integridade não garante que um mod seja seguro.
 3. Aguarde a validação e feche o jogo quando solicitado. A troca é feita por um processo Java após a saída. Não edite a pasta nem inicie outro cliente durante a troca. Confira o estado antes de reabrir pelo launcher.
@@ -107,7 +118,7 @@ Na raiz da instância, com Java 21 e a versão correspondente do mod, use PowerS
 
 ```powershell
 # Ajuste o nome conforme o JAR instalado na instância.
-$jar = 'mods/modtether-0.1.0-beta.2-mc1.21.1-neoforge-21.1.269.jar'
+$jar = 'mods/modtether-0.1.0-beta.3-mc1.21.1-neoforge-21.1.269.jar'
 java -cp $jar dev.mcmoddownloader.install.Swap status .
 java -cp $jar dev.mcmoddownloader.install.Swap recover .
 java -cp $jar dev.mcmoddownloader.install.Swap rollback .
@@ -141,10 +152,10 @@ O build inclui a [matriz de alvos habilitados](targets.json). Para executar apen
 
 | Loader | ID do módulo | Arquivo em `mod/platforms/<id>/build/libs/` |
 | --- | --- | --- |
-| NeoForge 21.1.269 | `neoforge-1.21.1` | `modtether-0.1.0-beta.2-mc1.21.1-neoforge-21.1.269.jar` |
-| NeoForge 21.1.268 | `neoforge-1.21.1-268` | `modtether-0.1.0-beta.2-mc1.21.1-neoforge-21.1.268.jar` |
-| NeoForge 26.1.2.130 | `neoforge-26.1.2` | `modtether-0.1.0-beta.2-mc26.1.2-neoforge-26.1.2.130.jar` |
-| Fabric 0.20.1 | `fabric-1.21.1` | `modtether-0.1.0-beta.2-mc1.21.1-fabric-0.20.1.jar` |
+| NeoForge 21.1.269 | `neoforge-1.21.1` | `modtether-0.1.0-beta.3-mc1.21.1-neoforge-21.1.269.jar` |
+| NeoForge 21.1.268 | `neoforge-1.21.1-268` | `modtether-0.1.0-beta.3-mc1.21.1-neoforge-21.1.268.jar` |
+| NeoForge 26.1.2.130 | `neoforge-26.1.2` | `modtether-0.1.0-beta.3-mc26.1.2-neoforge-26.1.2.130.jar` |
+| Fabric 0.20.1 | `fabric-1.21.1` | `modtether-0.1.0-beta.3-mc1.21.1-fabric-0.20.1.jar` |
 
 Para Fabric, instale o arquivo de `build/libs` gerado por `remapJar` na pasta `mods` de ambos os lados. Os artefatos de desenvolvimento e do laboratório ficam fora da distribuição. Confira os [limites do leitor](../docs/fase-6.md#f66--fabric-em-1211) e a [homologação com Lithium](../docs/fase-6.md#homologação-funcional-do-fabric). O JAR inclui traduções em pt-BR e en-US mesmo sem Fabric API.
 

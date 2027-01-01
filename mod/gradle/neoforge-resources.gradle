@@ -6,6 +6,8 @@ processResources {
     def metadata = [modVersion: project.version, minecraftVersion: platformSpec.minecraft, neoForgeVersion: platformSpec.loaderVersion,
                     fmlVersion: platformSpec.fml, targetJava: platformSpec.java, loaderId: platformSpec.loader]
     inputs.properties(metadata)
-    filesMatching('mcmoddownloader.mixins.json') { expand(metadata) }
+    filesMatching('mcmoddownloader.mixins.json') {
+        expand(metadata + [extraClient: platformSpec.fml == '4' ? ', "MismatchAccessor"' : ''])
+    }
     filesMatching(['META-INF/neoforge.mods.toml', 'mcmoddownloader-platform.properties']) { expand(metadata) }
 }

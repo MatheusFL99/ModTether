@@ -9,6 +9,7 @@ import dev.mcmoddownloader.install.DownloadQueue.Choice;
 import dev.mcmoddownloader.install.Installation;
 import dev.mcmoddownloader.install.LocalMods;
 import dev.mcmoddownloader.install.Modrinth;
+import dev.mcmoddownloader.install.Swap;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -36,6 +37,7 @@ final class InstallScreen extends PlatformScreen {
     private Component message = text("resolving");
     private FutureTask<?> pending;
     private Installation plan;
+    private boolean prism;
 
     InstallScreen(Screen parent, String address, Manifest manifest, Map<String, String> hashes) {
         super(text("batch"));
@@ -55,6 +57,17 @@ final class InstallScreen extends PlatformScreen {
         this.selected = List.copyOf(choices);
         start(new FutureTask<>(() -> Installation.reviewCatalog(LoadedMods.gameDirectory(), new Modrinth(),
                 selected.stream().map(Choice::selection).toList(), LoadedMods.snapshot(), LoadedMods.files(), LoadedMods.directIds())));
+    }
+
+    InstallScreen(Screen parent, String missingId, Modrinth.Release release) {
+        super(text("batch"));
+        this.parent = parent;
+        this.address = null;
+        this.downloads = new DownloadQueue();
+        this.selected = List.of(new Choice(release, null));
+        start(new FutureTask<>(() -> Installation.reviewMissing(LoadedMods.gameDirectory(), new Modrinth(),
+                release.artifact(), missingId, LoadedMods.snapshot(), LoadedMods.files(), LoadedMods.directIds(),
+                LoadedMods.baseline())));
     }
 
     private static Component text(String key, Object... args) {
@@ -138,13 +151,15 @@ final class InstallScreen extends PlatformScreen {
                     message = text("scheduling");
                     start(new FutureTask<>(() -> {
                         plan.schedule((Path) result);
-                        return null;
+                        return Swap.awaitPrismReady(LoadedMods.gameDirectory());
                     }));
                 }
                 case SCHEDULE -> {
                     step = Step.READY;
                     if (downloads != null) selected.forEach(downloads::remove);
                     message = downloads == null ? text("restart") : ManagerScreen.text("restart");
+                    prism = Boolean.TRUE.equals(result);
+                    if (prism) message = text("prism_ready");
                 }
                 default -> throw new IllegalStateException("Unexpected installation state");
             }
@@ -178,6 +193,10 @@ final class InstallScreen extends PlatformScreen {
         int y = height - 30;
         addRenderableWidget(new FittingMultiLineTextWidget(14, 36, width - 28, height - 74, message, font));
         if (step == Step.SCHEDULE) return;
+        if (step == Step.READY && prism) {
+            addRenderableWidget(Button.builder(text("prism_restart"), button -> restartPrism())
+                    .bounds(center - 150, y, 148, 20).build());
+        }
         boolean review = step == Step.REVIEW || transferFailure != null;
         if (review) {
             addRenderableWidget(Button.builder(transferFailure == null ? text("install") : ManagerScreen.text("retry"), button -> approve())
@@ -185,7 +204,19 @@ final class InstallScreen extends PlatformScreen {
         }
         addRenderableWidget(Button.builder(step == Step.READY ? text("quit") : CommonComponents.GUI_CANCEL,
                 button -> { if (step == Step.READY) minecraft.stop(); else onClose(); })
-                .bounds(review ? center + 2 : center - 74, y, 148, 20).build());
+                .bounds(review || prism ? center + 2 : center - 74, y, 148, 20).build());
+    }
+
+    private void restartPrism() {
+        try {
+            Swap.requestPrismRestart(LoadedMods.gameDirectory());
+            minecraft.stop();
+        } catch (IOException ex) {
+            LogUtils.getLogger().warn("Cannot schedule Prism restart", ex);
+            prism = false;
+            message = text("prism_failed");
+            rebuildWidgets();
+        }
     }
 
     @Override public boolean shouldCloseOnEsc() { return step != Step.SCHEDULE; }

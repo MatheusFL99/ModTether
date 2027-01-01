@@ -1,6 +1,6 @@
 # Roteiro de desenvolvimento
 
-**Estado atual** — Fluxo aditivo de sincronização validado no cliente real de laboratório do Create+ Beta 2; falta homologação de entrada em mundo e matriz Gradle/CI antes do release e implantação.  Beta pública 0.1.0-beta.1 publicada no GitHub como ModTether. Matriz local aprovada, falha de diretório abreviado na CI original e correção de ambiente de testes preparada; confirmação remota da nova matriz pendente. **Desenvolvimento:** A [avaliação da F6.7](fase-6.md#resultado-e-decisão-da-f67) foi concluída. Forge ainda não está disponível. O próximo passo é a F6.8 com os quatro alvos atuais. [F6 em andamento](fase-6.md) com [homologação funcional local](fase-6.md#homologação-funcional-local) do Minecraft 26.1.2 com NeoForge 26.1.2.130 e Java 25. O [Fabric Loader 0.20.1](fase-6.md#homologação-funcional-do-fabric) passou pela homologação local em Minecraft 1.21.1. Os três alvos NeoForge continuam na regressão. Explorar usa apenas o Modrinth. A pedido do usuário, o CurseForge fica oculto e V14 permanece pendente, sem bloquear os perfis. Consulte o [histórico](historico.md).
+**Estado atual** — Create+ Beta 2 entrou no [mundo de laboratório](fase-3.md#create-em-servidor-dedicado-local) após instalar Deep Seas 3.4.8 e reiniciar pelo Prism. A [beta.3](releases/v0.1.0-beta.3.md) está preparada localmente. A matriz dos quatro alvos passou com 936 aprovações e 26 testes ignorados. O menu passou em cinco resoluções no Create+. Acompanhe a [matriz remota da beta.3](https://github.com/MatheusFL99/ModTether/actions/workflows/platform-matrix.yml?query=branch%3Arelease%2Fmodtether-beta.3) na revisão contra main. A publicação depende do aceite e de uma tag autorizada. **Desenvolvimento:** A [avaliação da F6.7](fase-6.md#resultado-e-decisão-da-f67) foi concluída. Forge ainda não está disponível. O próximo passo é a F6.8 com os quatro alvos atuais. [F6 em andamento](fase-6.md) com [homologação funcional local](fase-6.md#homologação-funcional-local) do Minecraft 26.1.2 com NeoForge 26.1.2.130 e Java 25. O [Fabric Loader 0.20.1](fase-6.md#homologação-funcional-do-fabric) passou pela homologação local em Minecraft 1.21.1. Os três alvos NeoForge continuam na regressão. Explorar usa apenas o Modrinth. A pedido do usuário, o CurseForge fica oculto e V14 permanece pendente, sem bloquear os perfis. Consulte o [histórico](historico.md).
 
 Use os estados **Pendente**, **Em andamento**, **Bloqueada** e **Concluída**. Ao mudar o estado, atualize o resumo acima e vincule a evidência no [histórico](historico.md). As referências R e V apontam para [requisitos](requisitos.md) e [validação](validacao.md).
 
@@ -43,6 +43,10 @@ Se a consulta não funcionar antes da rejeição, registrar o bloqueio e as alte
 
 ## F3 — Instalação
 
+- [x] Oferecer [recuperação após rejeição](fase-3.md#recuperação-após-rejeição) no NeoForge 1.21.1 e reinício opcional pelo Prism.
+- [x] Validar recuperação com rejeição sintética no Create+ copiado, instalação exata, reabertura no Prism real e carregamento do Deep Seas após reiniciar.
+- [x] Homologar [V01a/V12a no Create+](fase-3.md#create-em-servidor-dedicado-local) com rejeição real, cancelamento, instalação, reinício pelo Prism e manual, retorno ao menu e entrada no mundo em ambas as rodadas.
+
 - [x] Consultar o Modrinth pelo SHA-512 do arquivo confirmado e revisar projetos, versões e dependências obrigatórias.
 - [x] Separar a consulta do consentimento para download. Validar tamanho, hash, IDs internos, dependências embutidas e mods preservados.
 - [x] Criar backups e aplicar depois de encerrar o jogo. Verificar recuperação, concorrência e restauração do lote.
@@ -50,6 +54,10 @@ Se a consulta não funcionar antes da rejeição, registrar o bloqueio e as alte
 
 ## F4 — Gerenciador
 
+- [x] Reaplicar a divisão da linha quando o menu do NeoForge reposiciona o botão e restaura a largura original. [Regressão do menu](fase-4.md#regressão-do-menu-no-neoforge).
+- [x] Validar coordenadas dos dois botões no Create+ copiado pelo Prism real antes e depois do redimensionamento.
+- [x] Confirmar visualmente a abertura do gerenciador e o retorno ao menu após o reinício no pack de laboratório.
+- [x] Corrigir a [sobreposição observada em 854 × 480](fase-4.md#verificação-no-create-em-01012027) e validar os cliques de Realms, Mods e Mod manager em cinco resoluções e após o retorno.
 - [x] Abrir pelo menu principal, buscar no Modrinth com filtros da instância e escolher uma versão compatível.
 - [x] Revisar um projeto e suas dependências, cancelar, repetir a revisão e acompanhar o arquivo em transferência.
 - [x] Identificar o JAR instalado por hash, consultar versões por projeto e trocar com backup e reinício.

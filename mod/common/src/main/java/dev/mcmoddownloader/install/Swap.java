@@ -67,6 +67,14 @@ public final class Swap {
     private record Plan(long pid, Instant started, List<Item> items, Map<String, String> snapshot,
             LocalChange local, ProfileChange profile) {}
 
+    record PrismProcess(long pid, Instant started, Path executable) {}
+    record PrismLauncherSnapshot(PrismProcess process, String executableHash) {}
+    record PrismTarget(Path executable, Path launcherRoot, String instance) {
+        List<String> command() {
+            return List.of(executable.toString(), "--dir", launcherRoot.toString(), "--launch", instance);
+        }
+    }
+
     @FunctionalInterface interface ProfileCheck { void check() throws IOException; }
 
     private record Guard(FileChannel channel, FileLock lock) implements AutoCloseable {
@@ -249,8 +257,17 @@ public final class Swap {
         try {
             String executable = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win") ? "javaw.exe" : "java";
             Path java = Path.of(System.getProperty("java.home"), "bin", executable);
-            new ProcessBuilder(java.toString(), "-cp", helper.toString(), Swap.class.getName(),
-                    "await", root.getParent().toString(), tx.getFileName().toString())
+            var command = new ArrayList<>(List.of(java.toString(), "-cp", helper.toString(), Swap.class.getName(),
+                    "await", root.getParent().toString(), tx.getFileName().toString()));
+            try {
+                PrismProcess parent = prismParent();
+                prismTarget(root.getParent(), parent);
+                command.add(Long.toString(parent.pid()));
+                command.add(parent.started().toString());
+            } catch (IOException | RuntimeException unavailable) {
+                // Normal installation remains available without a supported launcher.
+            }
+            new ProcessBuilder(command)
                     .directory(root.getParent().toFile()).redirectErrorStream(true)
                     .redirectOutput(ProcessBuilder.Redirect.appendTo(tx.resolve("helper.log").toFile())).start();
         } catch (IOException | RuntimeException exception) {
@@ -300,6 +317,152 @@ public final class Swap {
         Path tx = current(game);
         if (tx == null) return "NONE";
         return transactionStatus(tx);
+    }
+
+    /** Called by the scheduling worker, never the render thread. Wait for the helper to confirm the live parent. */
+    public static boolean awaitPrismReady(Path game) {
+        try {
+            Path tx = requireCurrentRestartTransaction(game);
+            var parent = prismParent();
+            prismTarget(game, parent);
+            for (int attempt = 0; attempt < 100; attempt++) {
+                if (prismReady(tx, parent)) return true;
+                Thread.sleep(50);
+            }
+            return false;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (IOException | RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    static boolean prismReady(Path tx, PrismProcess parent) throws IOException {
+        Path ready = tx.resolve("prism-ready");
+        return Files.exists(ready, LinkOption.NOFOLLOW_LINKS)
+                && readText(ready).equals(parent.pid() + "\n" + parent.started());
+    }
+
+    /** Called only after the player explicitly chooses to close and restart. */
+    public static void requestPrismRestart(Path game) throws IOException {
+        try {
+            Path root = existingRoot(game);
+            if (root == null) throw new IOException("No installation to restart");
+            try (FileChannel channel = lockChannel(root); FileLock ignored = channel.lock()) {
+                Path tx = requireCurrentRestartTransaction(game);
+                PrismProcess parent = prismParent();
+                prismTarget(game, parent);
+                if (!prismReady(tx, parent)) throw new IOException("Restart helper unavailable");
+                createText(tx.resolve("restart-prism"), parent.pid() + "\n" + parent.started());
+            }
+        } catch (RuntimeException unavailable) {
+            throw new IOException("Prism restart is unavailable. Start the instance manually.", unavailable);
+        }
+    }
+
+    private static Path requireCurrentRestartTransaction(Path game) throws IOException {
+        Path tx = current(game);
+        if (tx == null || !transactionStatus(tx).equals("WAITING")) throw new IOException("No waiting installation");
+        Plan plan = readPlan(tx.resolve("plan"));
+        var owner = ProcessHandle.current();
+        if (plan.pid() != owner.pid() || !owner.info().startInstant().filter(plan.started()::equals).isPresent()
+                || !Files.exists(tx.getParent().getParent().resolve("pending"), LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("The installation belongs to another game process");
+        }
+        return tx;
+    }
+
+    private static PrismProcess prismParent() throws IOException {
+        var parent = ProcessHandle.current().parent().orElseThrow(() -> new IOException("Launcher process unavailable"));
+        return prismProcess(parent.pid());
+    }
+
+    private static PrismProcess prismProcess(long pid) throws IOException {
+        var process = ProcessHandle.of(pid).filter(ProcessHandle::isAlive)
+                .orElseThrow(() -> new IOException("Launcher process has exited"));
+        var info = process.info();
+        return new PrismProcess(pid, info.startInstant().orElseThrow(() -> new IOException("Launcher identity unavailable")),
+                Path.of(info.command().orElseThrow(() -> new IOException("Launcher executable unavailable"))));
+    }
+
+    static PrismTarget prismTarget(Path game, PrismProcess process) throws IOException {
+        if (process == null || process.pid() <= 0 || process.started() == null) throw new IOException("Invalid launcher process");
+        Path executable = process.executable().toAbsolutePath().normalize();
+        String name = executable.getFileName().toString();
+        if (!name.equalsIgnoreCase("prismlauncher.exe") && !name.equals("PrismLauncher") && !name.equals("prismlauncher")) {
+            throw new IOException("Unsupported launcher");
+        }
+        prismDirectory(executable.getParent());
+        regular(executable);
+        Path minecraft = game.toAbsolutePath().normalize();
+        prismDirectory(minecraft);
+        String folder = minecraft.getFileName().toString();
+        if (!folder.equals(".minecraft") && !folder.equals("minecraft")) throw new IOException("Unsupported Prism instance layout");
+        Path instance = minecraft.getParent();
+        Path instances = instance == null ? null : instance.getParent();
+        if (instances == null || !instances.getFileName().toString().equals("instances")) throw new IOException("Missing Prism instances directory");
+        Path launcher = instances.getParent();
+        prismDirectory(instance);
+        prismDirectory(instances);
+        prismDirectory(launcher);
+        String id = instance.getFileName().toString();
+        if (id.isBlank() || id.length() > 255 || id.startsWith("-") || id.chars().anyMatch(Character::isISOControl)) {
+            throw new IOException("Invalid Prism instance ID");
+        }
+        regular(instance.resolve("instance.cfg"));
+        regular(launcher.resolve("prismlauncher.cfg"));
+        return new PrismTarget(executable, launcher, id);
+    }
+
+    private static void prismDirectory(Path path) throws IOException {
+        if (path == null || !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)
+                || !path.toRealPath().equals(path.toAbsolutePath().normalize())) throw new IOException("Noncanonical Prism directory");
+    }
+
+    static List<String> prismRestartCommand(Path game, Path tx, PrismProcess process) throws IOException {
+        Path root = existingRoot(game);
+        if (root == null || !transaction(root, tx).equals(current(game)) || !transactionStatus(tx).equals("APPLIED")
+                || Files.exists(root.resolve("pending"), LinkOption.NOFOLLOW_LINKS)) throw new IOException("Installation is not complete");
+        requireOwnerExited(readPlan(tx.resolve("plan")));
+        String[] request = readText(tx.resolve("restart-prism")).split("\n", -1);
+        if (request.length != 2 || !request[0].equals(Long.toString(process.pid()))
+                || !request[1].equals(process.started().toString())) throw new IOException("Launcher identity changed");
+        return prismTarget(game, process).command();
+    }
+
+    /** The original launcher may close after the game. Only the helper may retain its verified executable identity. */
+    static List<String> validatedPrismRestartCommand(Path game, Path tx, PrismLauncherSnapshot verified,
+            PrismProcess stillRunning) throws IOException {
+        if (stillRunning != null && !stillRunning.equals(verified.process())) throw new IOException("Launcher process changed");
+        var target = prismTarget(game, verified.process());
+        if (!sha512(target.executable()).equals(verified.executableHash())) throw new IOException("Launcher executable changed");
+        return prismRestartCommand(game, tx, verified.process());
+    }
+
+    private static void restartPrismAfterApply(Path game, Path tx, PrismLauncherSnapshot expectedParent) {
+        if (expectedParent == null || !Files.exists(tx.resolve("restart-prism"), LinkOption.NOFOLLOW_LINKS)) return;
+        try {
+            // Let Prism observe the original JVM's exit before asking it to launch again.
+            Thread.sleep(2000);
+            Path root = existingRoot(game);
+            List<String> command;
+            try (Guard client = guard(root); FileChannel channel = lockChannel(root); FileLock ignored = channel.lock()) {
+                var pid = expectedParent.process().pid();
+                // CLI-launched Prism can exit immediately after Minecraft does. If its PID is
+                // still live, demand the same identity; if it exited, verify the captured binary.
+                PrismProcess currentParent = ProcessHandle.of(pid).filter(ProcessHandle::isAlive).isPresent()
+                        ? prismProcess(pid) : null;
+                command = validatedPrismRestartCommand(game, tx, expectedParent, currentParent);
+                Files.move(tx.resolve("restart-prism"), tx.resolve("restart-prism-used"), StandardCopyOption.ATOMIC_MOVE);
+            }
+            new ProcessBuilder(command).directory(game.toFile()).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        } catch (IOException | RuntimeException unavailable) {
+            System.err.println("Prism restart unavailable. Start the instance manually.");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private static String transactionStatus(Path tx) throws IOException {
@@ -357,14 +520,14 @@ public final class Swap {
         recover(game, null);
     }
 
-    private static void recover(Path game, Path expectedTransaction) throws IOException {
+    private static boolean recover(Path game, Path expectedTransaction) throws IOException {
         Path root = root(game);
         // The helper can outlive a second client. Interactive recovery must still fail fast.
         try (Guard client = guard(root, expectedTransaction != null);
                 FileChannel channel = lockChannel(root); FileLock ignored = channel.lock()) {
-            if (Files.notExists(root.resolve("pending"), LinkOption.NOFOLLOW_LINKS)) return;
+            if (Files.notExists(root.resolve("pending"), LinkOption.NOFOLLOW_LINKS)) return false;
             Path tx = current(game);
-            if (expectedTransaction != null && !expectedTransaction.equals(tx)) return;
+            if (expectedTransaction != null && !expectedTransaction.equals(tx)) return false;
             Plan plan = readPlan(tx.resolve("plan"));
             requireOwnerExited(plan);
             String state = readText(tx.resolve("state"));
@@ -372,6 +535,7 @@ public final class Swap {
             else if (state.equals("APPLIED") || state.equals("ROLLED_BACK")) finish(root, tx, state);
             else if (state.equals("PREPARING")) finish(root, tx, "ROLLED_BACK");
             else restore(root, tx, plan);
+            return state.equals("WAITING") && transactionStatus(tx).equals("APPLIED");
         }
     }
 
@@ -1033,19 +1197,40 @@ public final class Swap {
 
     /** java -cp <helper-or-mod.jar> dev.mcmoddownloader.install.Swap status|recover|rollback <game> */
     public static void main(String[] args) throws Exception {
-        if (args.length < 2 || args.length > 3) throw new IllegalArgumentException("Usage: Swap status|recover|rollback <game>");
+        if (args.length != 2 && args.length != 3 && args.length != 5) throw new IllegalArgumentException("Usage: Swap status|recover|rollback <game>");
         Path game = Path.of(args[1]);
         switch (args[0]) {
             case "status" -> System.out.println(status(game));
             case "recover" -> recover(game);
             case "rollback" -> rollback(game);
             case "await" -> {
-                if (args.length != 3) throw new IllegalArgumentException("Missing transaction ID");
+                if (args.length != 3 && args.length != 5) throw new IllegalArgumentException("Missing transaction ID");
                 Path root = root(game);
                 Path tx = transaction(root, root.resolve("transactions").resolve(args[2]));
                 Plan plan = readPlan(tx.resolve("plan"));
+                PrismLauncherSnapshot restartParent = null;
+                if (args.length == 5) {
+                    try {
+                        var parent = prismProcess(Long.parseLong(args[3]));
+                        if (!parent.started().equals(Instant.parse(args[4]))) throw new IOException("Launcher identity changed");
+                        var owner = ProcessHandle.of(plan.pid()).filter(ProcessHandle::isAlive)
+                                .orElseThrow(() -> new IOException("Game process already exited"));
+                        if (!owner.info().startInstant().filter(plan.started()::equals).isPresent()
+                                || owner.parent().filter(value -> value.pid() == parent.pid()).isEmpty()) {
+                            throw new IOException("Launcher is not the game's direct parent");
+                        }
+                        var target = prismTarget(game, parent);
+                        // Capture the executable identity while the verified parent is still live.
+                        // Keep it in helper memory, not in the request file.
+                        var captured = new PrismLauncherSnapshot(parent, sha512(target.executable()));
+                        writeText(tx.resolve("prism-ready"), parent.pid() + "\n" + parent.started());
+                        restartParent = captured;
+                    } catch (IOException | RuntimeException unavailable) {
+                        System.err.println("Prism restart unavailable. Start the instance manually.");
+                    }
+                }
                 while (ownerAlive(plan)) Thread.sleep(250);
-                recover(game, tx);
+                if (recover(game, tx)) restartPrismAfterApply(game, tx, restartParent);
             }
             default -> throw new IllegalArgumentException("Unknown installation command");
         }

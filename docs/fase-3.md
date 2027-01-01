@@ -2,6 +2,30 @@
 
 Em 29/12/2026, no Windows 11, o cliente de laboratório instalou Create 6.0.10 ausente e também atualizou uma instalação de 6.0.9. Nos dois cenários houve retorno ao servidor dedicado e entrada no mundo após reiniciar. Na atualização, o rollback restaurou o SHA-512 original do 6.0.9. O [guia do mod](../mod/README.md) descreve a operação e o [contexto técnico](harness/mc-mod-downloader.md) registra protocolos, limites e decisões.
 
+## Recuperação após rejeição
+
+O [fluxo do jogador](../mod/README.md#quando-a-conexão-já-foi-recusada) complementa o diagnóstico anterior ao login. Não é necessário mudar o servidor para buscar por nome. A versão exata e o retorno guiado ao servidor continuam dependendo do manifesto.
+
+Para V01a, com o [laboratório da F1](../mod/README.md) preparado, execute `./mod/gradlew.bat -p mod --offline --console=plain -PmissingSmoke :neoforge-1.21.1-268:runClient`. O [ensaio](../mod/src/smoke/java/dev/mcmoddownloader/smoke/MissingSmoke.java) requer rede para o Modrinth, usa canais simulados na tela real, abre a revisão e cancela antes de baixar. O teste opcional de metadados usa `build/create_submarine-3.4.9-lab.jar` da [versão TGyEQUI8](https://modrinth.com/mod/create-deep-seas/version/TGyEQUI8), fora do Git.
+
+Para V12a, numa cópia descartável do pack, registre hashes antes da instalação, confirme apenas o arquivo faltante, verifique `APPLIED`, a preservação dos originais e o ID carregado após reabrir. Confira o acesso ao servidor e repita com reinício manual. Consulte as [evidências e lacunas](historico.md).
+
+### Regressão com o Create+ 1.21.1 / NeoForge 21.1.268
+
+O servidor Create+ deste cenário utiliza Deep Seas **3.4.8** (Modrinth ZL3n46XL), não a versão mais recente do catálogo. Uma rejeição de canais, por si só, não informa a versão; selecione a versão usada pelo servidor. O ensaio opcional de metadados usa o arquivo oficial `build/create_submarine-3.4.8-lab.jar` com SHA-512 fixado e os JARs preservados Fusion 1.3.18.1 e Sable 2.0.7 em `build/deepseas-retained-fixture/`. Todos ficam fora do Git. Ele verifica a manutenção do Fusion direto e do Sable Companion 1.6.0, os três IDs do Deep Seas e a imutabilidade do inventário original.
+
+Em uma cópia descartável, coloque apenas os JARs ativos do pack (sem Deep Seas, ModTether duplicado, saves, contas ou servidores reais) em `build/neoforge-1.21.1-268/createplus-recovery/client/mods`. Copie as configurações relevantes do menu, não os dados de conta. Registre o SHA-512 de todos os JARs antes de executar:
+
+~~~powershell
+./mod/gradlew.bat -p mod --offline --console=plain -PmissingSmoke=install :neoforge-1.21.1-268:runClient
+./mod/gradlew.bat -p mod --offline --console=plain -PmissingSmoke=verify :neoforge-1.21.1-268:runClient
+~~~
+
+O primeiro comando verifica o menu e redimensionamento, constrói uma rejeição de canais sintética na tela real, consulta o catálogo, escolhe 3.4.8, autoriza a instalação no laboratório e exige que os hashes originais permaneçam até o encerramento. Antes do segundo, confira `APPLIED`, o SHA-512 do arquivo recém-adicionado e a lista de hashes originais. O segundo exige os IDs e versões carregados após reabrir. Isso não comprova a entrada num servidor real, autenticação ou relançamento pelo Prism: esses controles continuam separados. Não execute na instância pessoal.
+
+**Resultado do Prism real:** o primeiro ensaio de instalação da versão exata passou até `APPLIED`, porém o Prism saiu com o jogo, impedindo o relançamento no código antigo. Com o hash do executável capturado e validado pelo auxiliar, o segundo ensaio reabriu de fato a mesma instância: PID do jogo 10632 → 13452, 277 → 280 IDs carregados e Deep Seas 3.4.8 verificado pelo log do loader. 175 JARs originais da cópia e 174 JARs pessoais foram verificados por SHA-512 sem alteração. A sonda construiu uma rejeição de canais sintética; não houve entrada em servidor real e não se obteve a confirmação gráfica final na segunda abertura. Evidências em `build/prism-real-recovery/real-fixed-run`.
+
+
 ## Evidências por cenário
 
 | Cenário do [plano](validacao.md) | Resultado e alcance |
@@ -73,6 +97,23 @@ O ensaio usou classes de desenvolvimento do mod, JARs reais de Create e um servi
 
 A verificação estática não atesta a segurança de código de terceiros. O servidor escolhe os requisitos e a revisão mostra os IDs do catálogo para conferir a origem. O instalador nunca inicia os JARs baixados. Eles serão carregados pelo NeoForge no próximo início. Os dados da operação, incluindo o endereço de retorno, backups e arquivos preparados, permanecem na instância. Ainda não há limpeza automática nem interface gráfica para desfazer uma instalação.
 
+
+## Create+ em servidor dedicado local
+
+Em 01/01/2027, o laboratório usou Minecraft 1.21.1, NeoForge 21.1.268, Java 21 e o candidato local de SHA-256 `60efd9ddae8432d253b29d2ed59dd87415ebbd2d92b7130fe21c7420b934b53a`. O servidor dedicado sem ModTether tinha 125 JARs, incluindo Deep Seas 3.4.8, mundo plano descartável, um jogador, `server-ip=127.0.0.1`, `server-port=25587`, `online-mode=false`, RCON e query desligados. Não exponha esse servidor offline à rede.
+
+Para reproduzir, parta de uma cópia funcional do cliente Create+ do laboratório sem `create_submarine-3.4.8.jar`. Registre os SHA-512, entre no endereço local e confira os canais agrupados. A rejeição real trouxe 17 de Deep Seas e 10 de High Seas. Em **Buscar no Modrinth**, escolha apenas o projeto `mva5q4qZ`, versão `ZL3n46XL`, conforme o inventário do servidor. Verifique a revisão, confirme a instalação e confira os hashes em `WAITING`. Após encerrar, exija `APPLIED` e uma única adição com o mesmo SHA-512 do servidor.
+
+No primeiro carregamento, o Deep Seas pode exibir um aviso de fotossensibilidade antes do menu. Aguarde a decisão do jogador. No laboratório, mantivemos o modelo de pressão padrão **Hybrid** e adiamos a atualização para 3.4.9 para preservar a versão do servidor. Essa recuperação gera `catalog.json`, sem endereço de retorno. Após reabrir, entre novamente no servidor pelo fluxo normal. Confira a entrada nos dois lados, com jogador e chunk carregados no cliente e registro de login no servidor.
+
+O ensaio usou uma sonda separada que chamou a tela de diagnóstico com o endereço local em cada tentativa e acionou os controles do mod. A reconexão fez parte do teste e não é automática nessa modalidade. As duas cópias começaram com 176 JARs, incluindo a sonda, e terminaram com 177. A comparação SHA-512 independente confirmou a preservação dos 176 originais e a igualdade do novo arquivo com o do servidor.
+
+- **Reiniciar pelo Prism** — houve consumo de `restart-prism-used`, nova JVM e entrada no mundo às 15:05:06. O cliente registrou 160 ticks do jogador em `minecraft:overworld`, com conexão ativa e chunk carregado.
+- **Cancelar e sair manualmente** — o cancelamento devolveu a tela original do NeoForge, sem alteração nos hashes e sem transação. Na nova tentativa, o servidor registrou a incompatibilidade e o cliente recebeu os 27 canais, embora a mensagem final de desconexão indicasse uma conexão abortada. A revisão e a instalação prosseguiram. Após **Sair do jogo**, houve `APPLIED` sem marcador de relançamento e a JVM permaneceu encerrada até uma nova chamada ao Prism.
+
+Na reabertura manual, o servidor confirmou a entrada às 15:09:17. O cliente também registrou 160 ticks com conexão ativa e chunk carregado no mundo principal. Depois das verificações, as sondas foram arquivadas fora das pastas de mods. Cada cópia ficou com 176 JARs ativos, incluindo Deep Seas.
+
+Consulte `build/world-lab/` e `build/world-lab/manual/` para as evidências locais de cada rodada. Os arquivos `first.log`, `flow.txt`, `catalog.json`, `hashes.txt` e `probe-result.txt` identificam as etapas. O log resumido do servidor fica em `build/world-lab/server-evidence.log`. Os arquivos de laboratório ficam fora do Git.
 
 ## Compatibilidade com modpacks NeoForge 1.21.1 (FML 4)
 

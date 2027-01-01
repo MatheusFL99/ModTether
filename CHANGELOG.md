@@ -2,6 +2,17 @@
 
 All notable changes are documented here. Versions follow [Semantic Versioning](https://semver.org/); pre-release builds use beta.N until the first stable release.
 
+## [0.1.0-beta.3] - 2027-01-01
+
+### Added
+- Recover missing client mods from NeoForge 1.21.1 channel rejections. Search Modrinth, choose a version and review the installation without leaving the game.
+- Offer to restart the same Prism Launcher instance after a verified installation when the original launcher is available.
+
+### Fixed
+- Keep compatible Modrinth releases visible when older filenames contain spaces. Validate nested dependencies against the loaded NeoForge 1.21.1 inventory for additive installs.
+- Keep Mod manager beside the visible Mods button when Better ModList replaces NeoForge's button or the pack restores its width after initialization.
+- Restart the verified Prism executable after a successful installation even when the original launcher exits with Minecraft. Reject a modified binary or changed live process identity.
+
 ## [0.1.0-beta.2] - 2026-12-31
 
 ### Fixed
@@ -30,5 +41,6 @@ First public beta of ModTether (formerly MC Mod Downloader).
 - CurseForge intentionally hidden pending independent validation.
 - Prior local functional checks do not guarantee compatibility with all modpacks or authenticated servers.
 
+[0.1.0-beta.3]: docs/releases/v0.1.0-beta.3.md
 [0.1.0-beta.2]: https://github.com/MatheusFL99/ModTether/releases/tag/v0.1.0-beta.2
 [0.1.0-beta.1]: https://github.com/MatheusFL99/ModTether/releases/tag/v0.1.0-beta.1

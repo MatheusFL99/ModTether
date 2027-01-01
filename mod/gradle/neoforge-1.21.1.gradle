@@ -2,7 +2,7 @@ import java.time.Duration
 
 // Both patches use the same adapter sources, with separate compilation and resource expansion.
 def adapter = rootProject.file('platforms/neoforge-1.21.1/src/main')
-sourceSets.main.java.setSrcDirs([new File(adapter, 'java')])
+sourceSets.main.java.setSrcDirs([new File(adapter, 'java'), new File(adapter.parentFile, 'fml4/java')])
 sourceSets.main.resources.setSrcDirs([new File(adapter, 'resources')])
 
 apply from: rootProject.file('gradle/neoforge-resources.gradle')
@@ -23,6 +23,9 @@ if (serversSmoke != null && !['pt_br', 'en_us'].contains(serversSmoke)) {
     throw new GradleException('serversSmoke requires pt_br or en_us')
 }
 def managerSmoke = providers.gradleProperty('managerSmoke').isPresent()
+def missingSmoke = providers.gradleProperty('missingSmoke').isPresent()
+def missingRecoveryMode = providers.gradleProperty('missingSmoke').orNull
+def missingFullPackSmoke = missingRecoveryMode in ['install', 'verify']
 def sourcesSmoke = providers.gradleProperty('sourcesSmoke').isPresent()
 def profilesSmoke = providers.gradleProperty('profilesSmoke').orNull
 if (profilesSmoke != null && !['create', 'verify', 'disable', 'enable', 'check', 'transfer', 'migration'].contains(profilesSmoke)) {
@@ -37,6 +40,10 @@ if (localModsSmoke != null && !['disable', 'enable', 'remove', 'verify'].contain
     throw new GradleException('localModsSmoke requires disable, enable, remove or verify')
 }
 def smokeRun = diagnosticSmoke || installSmoke || serversSmoke != null || managerSmoke || batchSmoke || localModsSmoke != null || providers.gradleProperty('smoke').isPresent()
+if (missingSmoke && (diagnosticSmoke || installSmoke || serversSmoke != null || managerSmoke || batchSmoke || localModsSmoke != null)) {
+    throw new GradleException('Run missingSmoke separately')
+}
+smokeRun = smokeRun || missingSmoke
 if (sourcesSmoke && smokeRun) throw new GradleException('Run sourcesSmoke separately')
 smokeRun = smokeRun || sourcesSmoke
 if (profilesSmoke != null && smokeRun) throw new GradleException('Run profilesSmoke separately')
@@ -72,6 +79,11 @@ neoForge {
             }
             if (localModsSmoke != null) systemProperty 'mcmoddownloader.localModsSmoke', localModsSmoke
             if (managerSmoke) systemProperty 'mcmoddownloader.managerSmoke', 'true'
+            if (missingSmoke) systemProperty 'mcmoddownloader.missingSmoke', 'true'
+            if (missingFullPackSmoke) {
+                gameDirectory = labFile('createplus-recovery/client')
+                systemProperty 'mcmoddownloader.missingRecoveryMode', missingRecoveryMode
+            }
             if (installSmoke) systemProperty 'mcmoddownloader.installSmoke', 'true'
             if (diagnosticSmoke) systemProperty 'mcmoddownloader.diagnosticSmoke', 'true'
             if (providers.gradleProperty('diagnosticSmoke').orNull in ['controls', 'serverControls']) {
@@ -116,7 +128,7 @@ if (smokeRun) {
     ['runServer', 'runClient'].each { run ->
         tasks.named(run) {
             dependsOn smokeClasses
-            timeout = Duration.ofMinutes(serversSmoke != null && run == 'runServer' ? 9 : 5)
+            timeout = Duration.ofMinutes(missingFullPackSmoke && run == 'runClient' ? 12 : serversSmoke != null && run == 'runServer' ? 9 : 5)
         }
     }
 }
