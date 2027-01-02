@@ -38,7 +38,7 @@ dependencies {
 // Reuse loader-neutral regression cases alongside the Fabric suite.
 sourceSets.test.java.srcDir(rootProject.file('src/test/java'))
 sourceSets.test.java.include '**/Fabric*Test.java', '**/Swap*Test.java', '**/DownloadQueueTest.java',
-        '**/ModInventoryTest.java', '**/StatusExtensionTest.java', '**/StatusQueryTest.java'
+        '**/ModInventoryTest.java', '**/ServerInventoryTest.java', '**/StatusExtensionTest.java', '**/StatusQueryTest.java'
 
 sourceSets {
     probe {

@@ -115,10 +115,13 @@ public final class DiagnosticScreen extends PlatformScreen {
     }
 
     private void showInspection(ServerComparison comparison, Component problem) {
-        minecraft.setScreen(new ServerRequirementsScreen(parent, server, comparison, problem));
+        minecraft.setScreen(new ServerRequirementsScreen(parent, server, comparison, problem,
+                comparison == null ? java.util.Map.of() : query.inventory()));
     }
 
     private void connect() {
+        ConnectionFailures.SESSION.begin(address.getHost(), address.getPort(), server.ip,
+                comparison == null ? java.util.Map.of() : query.inventory());
         ConnectScreen.startConnecting(parent, minecraft, address, server, false, null);
     }
 

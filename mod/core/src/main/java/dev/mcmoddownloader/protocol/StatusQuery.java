@@ -8,6 +8,8 @@ import com.google.gson.JsonPrimitive;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import dev.mcmoddownloader.core.Manifest;
+import dev.mcmoddownloader.core.ModLoader;
+import dev.mcmoddownloader.core.ServerInventory;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -38,11 +40,15 @@ public final class StatusQuery implements AutoCloseable {
     private boolean closed;
     private boolean queried;
     private Map<String, String> hashes = Map.of();
+    private Map<String, ServerInventory.Entry> inventory = Map.of();
 
     /** Untrusted lookup keys, available after the status request completes. */
     public Map<String, String> hashes() {
         return hashes;
     }
+
+    /** Reference data from this response, with no authority to require or download a mod. */
+    public Map<String, ServerInventory.Entry> inventory() { return inventory; }
 
     public StatusQuery() {}
 
@@ -128,6 +134,7 @@ public final class StatusQuery implements AutoCloseable {
             }
             if (!status.has("mcmoddownloader")) {
                 if (status.has("mcmoddownloader_v2")) throw new IOException("Missing legacy requirements extension");
+                if (status.has("mcmoddownloader_inventory")) throw new IOException("Inventory without requirements extension");
                 return Optional.empty();
             }
             JsonElement extension = status.get("mcmoddownloader");
@@ -160,6 +167,21 @@ public final class StatusQuery implements AutoCloseable {
                 }
                 if (validated.size() != supplied.size()) throw new IOException("Hash outside requirements");
                 hashes = Map.copyOf(validated);
+            }
+            if (status.has("mcmoddownloader_inventory")) {
+                var reference = ServerInventory.decode(status.get("mcmoddownloader_inventory"));
+                if (manifest.platform().loader() == ModLoader.NEOFORGE
+                        && reference.keySet().stream().anyMatch(id -> id.contains("-"))) {
+                    throw new IOException("Invalid NeoForge inventory ID");
+                }
+                for (var required : manifest.requirements()) {
+                    var entry = reference.get(required.id());
+                    if (entry != null && (!entry.version().equals(required.version())
+                            || hashes.containsKey(required.id()) && !entry.sha512().equals(hashes.get(required.id())))) {
+                        throw new IOException("Inventory and requirements disagree");
+                    }
+                }
+                inventory = reference;
             }
             return Optional.of(manifest);
         } catch (IllegalArgumentException | IllegalStateException | ClassCastException ex) {

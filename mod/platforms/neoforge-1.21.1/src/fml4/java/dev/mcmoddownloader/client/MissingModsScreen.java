@@ -15,7 +15,8 @@ final class MissingModsScreen extends PlatformScreen {
     private record Result(Modrinth.Project project, List<Modrinth.Release> versions) {}
 
     private final Screen original;
-    private final List<MissingChannels.Hint> hints;
+    private final List<ConnectionFailures.Hint> hints;
+    private final ConnectionFailures.Recovery recovery;
     private int index;
     private int version;
     private FutureTask<Result> pending;
@@ -23,18 +24,15 @@ final class MissingModsScreen extends PlatformScreen {
     private Component error;
     private Component message;
 
-    MissingModsScreen(Screen original, List<MissingChannels.Hint> hints) {
+    MissingModsScreen(Screen original, List<ConnectionFailures.Hint> hints, ConnectionFailures.Recovery recovery) {
         super(text("title"));
         this.original = original;
         this.hints = hints;
+        this.recovery = recovery;
     }
 
     private static Component text(String key, Object... args) {
         return Component.translatable("mcmoddownloader.recovery." + key, args);
-    }
-
-    private static String baseName(String title) {
-        return title.replaceFirst("(?i)\\s*\\[(alpha|beta)]$", "").strip();
     }
 
     private void search() {
@@ -42,10 +40,8 @@ final class MissingModsScreen extends PlatformScreen {
         error = null;
         pending = new FutureTask<>(() -> {
             var provider = new Modrinth();
-            var matches = provider.search(hint.name(), 0).projects().stream()
-                    .filter(p -> baseName(p.title()).equalsIgnoreCase(baseName(hint.name()))).toList();
-            if (matches.size() != 1) return null;
-            var project = matches.getFirst();
+            var project = provider.findMissingProject(hint.name()).orElse(null);
+            if (project == null) return null;
             return new Result(project, provider.releases(project.id()));
         });
         ioExecutor().execute(pending);
@@ -93,10 +89,26 @@ final class MissingModsScreen extends PlatformScreen {
         if (pending != null) {
             body.append("\n\n").append(text("searching"));
         } else if (result == null) {
-            body.append("\n\n").append(text("explain").copy().withColor(0xffffff));
+            var entry = recovery.entries().get(hint.id());
+            var plan = recovery.plan(List.of(hint));
+            if (entry == null) {
+                body.append("\n\n").append(text("explain").copy().withColor(0xffffff));
+                button(text("find"), left, bottom, 148, this::search);
+            } else {
+                body.append("\n\n").append(text("exact", entry.version()).copy().withColor(0xffffff));
+                if (plan != null) {
+                    body.append("\nSHA-512  " + entry.sha512()).append("\n\n")
+                            .append(Component.translatable("mcmoddownloader.privacy").withColor(0xaaddff));
+                    button(text("review"), left, bottom, 148, () -> minecraft.setScreen(
+                            new InstallScreen(this, recovery.address(), plan.manifest(), plan.hashes())));
+                } else {
+                    body.append("\n").append(ManagerScreen.text("no_hash").copy().withColor(0xffcc88));
+                    button(text("find"), left, bottom, 148, this::search);
+                }
+            }
             if (hints.size() > 1) {
                 body.append("\n\n").append(text("related", String.join(", ", hints.stream()
-                        .filter(h -> !h.equals(hint)).map(MissingChannels.Hint::name).toList())).copy().withColor(0xaaddff));
+                        .filter(h -> !h.equals(hint)).map(ConnectionFailures.Hint::name).toList())).copy().withColor(0xaaddff));
                 button(text("other", index + 1, hints.size()), left, bottom - 24, 300, () -> {
                     index = (index + 1) % hints.size();
                     error = null;
@@ -104,7 +116,6 @@ final class MissingModsScreen extends PlatformScreen {
                 });
             }
             if (error != null) body.append("\n\n").append(error.copy().withColor(0xff9999));
-            button(text("find"), left, bottom, 148, this::search);
         } else {
             var release = result.versions().get(version);
             var project = result.project();

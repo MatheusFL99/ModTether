@@ -17,8 +17,14 @@ final class StatusExtension {
     }
 
     static String append(String status, String manifest, String hashes, String modern) {
+        return append(status, manifest, hashes, modern, null, null);
+    }
+
+    static String append(String status, String manifest, String hashes, String modern, String inventory, String compactInventory) {
         String modernKey = "\"mcmoddownloader_v2\":";
-        if (!status.startsWith("{") || !status.endsWith("}") || status.contains(KEY) || status.contains(modernKey)) {
+        String inventoryKey = "\"mcmoddownloader_inventory\":";
+        if (!status.startsWith("{") || !status.endsWith("}") || status.contains(KEY) || status.contains(modernKey)
+                || status.contains(inventoryKey)) {
             return status;
         }
         String prefix = status.substring(0, status.length() - 1) + (status.length() == 2 ? "" : ",") + KEY;
@@ -36,6 +42,14 @@ final class StatusExtension {
         if (!manifest.equals(UNAVAILABLE) && modern != null
                 && result.length() + modernKey.length() + modern.length() + 2 <= MAX_STATUS_LENGTH) {
             result += "," + modernKey + modern;
+        }
+        if (!manifest.equals(UNAVAILABLE)) {
+            for (String candidate : new String[] {inventory, compactInventory}) {
+                if (candidate != null && result.length() + inventoryKey.length() + candidate.length() + 2 <= MAX_STATUS_LENGTH) {
+                    result += "," + inventoryKey + candidate;
+                    break;
+                }
+            }
         }
         return result + "}";
     }

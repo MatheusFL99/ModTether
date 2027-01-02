@@ -4,6 +4,8 @@ Em 29/12/2026, o cliente sem Create identificou **Create 6.0.10** no servidor de
 
 A [F6.2](fase-6.md#matriz-de-compatibilidade) preserva o anúncio da F2 e acrescenta um segundo manifesto com loader explícito quando há espaço. As evidências abaixo registram o protocolo original.
 
+Em 02/01/2027, o status ganhou um [inventário de referência](harness/mc-mod-downloader.md#inventário-de-referência-em-02012027) independente das exigências. Ele informa a versão e a identidade do arquivo para a recuperação após rejeição. A comparação automática antes do login continua restrita às declarações administrativas.
+
 ## Evidência por cenário
 
 | Cenário do [plano](validacao.md) | Evidência e limite |

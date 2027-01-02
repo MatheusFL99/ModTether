@@ -104,6 +104,19 @@ public final class Modrinth {
     /** Search results are suggestions and never authorize a file download. */
     public record SearchPage(List<Project> projects, boolean hasMore) {}
 
+    public java.util.Optional<Project> findMissingProject(String name) throws IOException {
+        var page = search(name, 0);
+        var expected = recoveryTitle(name);
+        var matches = page.projects().stream()
+                .filter(project -> recoveryTitle(project.title()).equalsIgnoreCase(expected)).toList();
+        return matches.size() == 1 && !expected.isBlank() ? matches.stream().findFirst() : java.util.Optional.empty();
+    }
+
+    private static String recoveryTitle(String title) {
+        // The catalog may separate a subtitle with a colon. Keep meaningful signs such as Tracks+.
+        return title.replaceFirst("(?i)\\s*\\[(alpha|beta)]$", "").replace(':', ' ').strip().replaceAll("\\s+", " ");
+    }
+
     public synchronized SearchPage search(String query, int offset) throws IOException {
         if (query == null || query.length() > 80 || query.chars().anyMatch(Character::isISOControl)
                 || offset < 0 || offset > 10_000) throw new IOException("Busca ou página inválida.");

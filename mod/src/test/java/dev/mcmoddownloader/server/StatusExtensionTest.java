@@ -4,10 +4,30 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.gson.JsonParser;
 import dev.mcmoddownloader.core.Manifest;
+import dev.mcmoddownloader.core.ServerInventory;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class StatusExtensionTest {
+    @Test void addsOptionalInventoryAndFallsBackToIdsBeforeOmittingIt() throws Exception {
+        var entry = new ServerInventory.Entry("tracks", "Create Tracks+", "1.0.6b7", "a".repeat(128));
+        String full = ServerInventory.encode(List.of(entry));
+        String compact = ServerInventory.encode(List.of(entry), false);
+        String manifest = new Manifest("1.21.1", "21.1.269", List.of()).encode();
+        String status = "{\"description\":\"same\"}";
+        var result = JsonParser.parseString(StatusExtension.append(status, manifest, "{}", null, full, compact)).getAsJsonObject();
+        assertEquals(entry, ServerInventory.decode(result.get("mcmoddownloader_inventory")).get("tracks"));
+        int padding = 32767 - (StatusExtension.append(status, manifest, "{}", null, compact, compact).length());
+        String tight = status.replace("same", "same" + "x".repeat(padding));
+        String appended = StatusExtension.append(tight, manifest, "{}", null, full, compact);
+        assertEquals(32767, appended.length());
+        var decoded = ServerInventory.decode(JsonParser.parseString(appended).getAsJsonObject().get("mcmoddownloader_inventory"));
+        assertEquals("tracks", decoded.get("tracks").name());
+        String oversized = tight.replace("same", "same" + "x".repeat(compact.length()));
+        String limited = StatusExtension.append(oversized, manifest, "{}", null, full, compact);
+        assertTrue(limited.length() <= 32767);
+        assertFalse(JsonParser.parseString(limited).getAsJsonObject().has("mcmoddownloader_inventory"));
+    }
     @Test
     void preservesFormattedMotdAndOtherStatusFields() {
         String status = """

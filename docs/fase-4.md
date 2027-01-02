@@ -129,6 +129,52 @@ Copy-Item -LiteralPath "$old/plan","$old/state" -Destination $tx
 
 Exija `BUILD SUCCESSFUL` e o marcador `F4 batch smoke`. Altere somente o idioma em `build/f4-batch/client/options.txt` para `lang:en_us` e repita o comando do cliente. As capturas em `build/f4-batch/client` são substituídas na próxima execução.
 
+## Regressão do Create Tracks
+
+No NeoForge 21.1.268, comparar a busca de `Create Tracks+` com os projetos `Create: Tracks` e `Create: Tracks+`. Apenas o segundo deve corresponder. Uma segunda correspondência equivalente deve bloquear a escolha automática. Em Servidores, comparar uma declaração atendida com uma rejeição por `tracks` no mesmo endereço e porta. Exibir a ausência observada separadamente e removê-la após login ou nova rejeição sem ausências.
+
+O ensaio local usou a versão de exemplo `qUDRhHla` (1.0.6b7) do projeto `E8eHF2Yl`, respostas gravadas do Modrinth, inventário simulado e cópias de Create 6.0.10, Aeronautics 1.3.3, Sable 2.0.7 e Connector. A recuperação e a fila prepararam somente o JAR do Tracks+, com SHA-512 conferido e arquivos ativos intactos. A sonda local em `build/TracksProbe.java` não agenda a instalação. O ensaio não cobre login, reinício ou a interface gráfica. As regressões automatizadas estão em `ModrinthCatalogTest`, `InstallationTest` e `ConnectionFailuresTest`.
+
+Em 21.1.269 o cliente gráfico em pt-BR recebeu uma rejeição sintética por `tracks:sync`, encontrou o projeto com `+` e um arquivo `tracks_plus-` no catálogo real e restaurou a tela original ao cancelar. Para reproduzir com Java 21 e o cache preparado, use uma pasta de laboratório nova. Confirme o marcador `Tracks smoke: found Create: Tracks+ and restored original without downloading`.
+
+```powershell
+New-Item -ItemType Directory build/tracks-recovery/client
+@('version:3955','onboardAccessibility:false','lang:pt_br') | Set-Content -Encoding ascii build/tracks-recovery/client/options.txt
+./mod/gradlew.bat -p mod --offline --console=plain -PmissingSmoke=tracks :neoforge-1.21.1:runClient
+```
+
+### Create+ completo em servidor local
+
+O laboratório `build/tracks-full/` usa Minecraft 1.21.1, NeoForge 21.1.268 e Java 21. O servidor dedicado é uma cópia do [laboratório de F3](fase-3.md#create-em-servidor-dedicado-local) com mundo novo em `127.0.0.1:25594`, autenticação online desativada, sem RCON ou query. Os 125 JARs do pack de servidor receberam ModTether e `tracks_plus-1.0.6b7.jar`. Para reproduzir a divergência, a única declaração em `config/mcmoddownloader.properties` é `create_ultimate_factory=required_both@2.2.4`. O servidor registrou 221 mods carregados e um requisito publicado.
+
+Cada cliente começa com os 175 JARs do Create+ Beta 2 conferidos por SHA-512 contra o inventário da F3, mais ModTether e uma sonda de interface separada. A sonda aciona controles em inglês e salva capturas. As instâncias usam perfil offline de teste, sem iniciar o Prism. A instalação só é confirmada para um único arquivo do projeto `E8eHF2Yl`, versão `qUDRhHla`, com o SHA-512 esperado. A consulta dos hashes do laboratório ao Modrinth teve autorização explícita para as duas rodadas.
+
+1. **Servidores** — entrar sem Tracks+, abrir o erro original após a rejeição e consultar o servidor salvo na mesma sessão. A captura `queue/servers.png` mostra uma ausência por canais com versão desconhecida e, separadamente, Ultimate Factory 2.2.4 atendido.
+2. **Fila** — em Explorar, buscar `Create Tracks+`, escolher `Create: Tracks+`, adicionar a versão 1.0.6b7 à fila e revisar por Downloads. As capturas `queue/search.png`, `queue/versions.png` e `queue/review.png` registram a seleção e o lote de um arquivo.
+3. **Recuperação** — em outra cópia sem Tracks+, entrar no mesmo servidor e usar a busca da tela de ausência. Conferir o título, o arquivo e a revisão antes de instalar.
+
+Os logs `c1.log` e `q1.log` registraram as rejeições reais dos canais `tracks:select_track_tuning_mode`, `tracks:open_tuning_screen` e `tracks:request_open_tuning`. A tela agrupou os três em um mod. Em `connection/found.png`, a busca identificou `Create: Tracks+` de ChiyahaRe. Cada revisão levou a uma transferência de 613.537 bytes. Em ambas as pastas, `waiting.txt` registra os 177 arquivos intactos antes de sair. Após `APPLIED`, a comparação de `before.csv` com `connection-check.csv` e `queue-check.csv` encontrou somente a adição de `tracks_plus-1.0.6b7.jar`, com SHA-512 igual ao do servidor.
+
+Após o reinício em novas JVMs, os dois clientes passaram de 281 para 282 mods carregados. O log dedicado `server-4860.log` confirmou os logins às 22:13:12 pela recuperação e às 22:14:53 pela fila em 01/01/2027. Nas duas cópias, `applied.txt`, `passed.txt` e `world.png` registram a aplicação e a entrada no mundo com Tracks+ 1.0.6b7, conexão ativa e chunk carregado no tick 161 do jogador. A nova conferência dos 178 JARs após a saída preservou os 177 originais em cada cópia. O teste não determinou a versão usada pelo servidor externo nem a exceção que gerou a mensagem genérica original da fila.
+
+### Identificação automática da versão em 02/01/2027
+
+A branch `feat/automatic-server-versions` acrescenta o inventário de referência ao status, separado das exigências administrativas. O cliente cruza apenas os IDs apontados pelo NeoForge na rejeição da conexão. Sem dados exatos, mantém o caminho anterior de busca manual; nenhum mod desconhecido passa a ser obrigatório por estar no inventário.
+
+Repetimos o ensaio em `build/tracks-auto/`, NeoForge 21.1.268, Java 21, servidor dedicado em loopback `127.0.0.1:25595`, mundo descartável, autenticação offline, sem RCON/query. A única regra administrativa permaneceu `create_ultimate_factory=required_both@2.2.4`. A consulta real pelo status (`Check.java`, `status.txt`) leu uma exigência e 196 referências, incluindo `tracks` 1.0.6b7 com o SHA-512 correspondente ao arquivo do servidor. O inventário não acrescentou nenhuma exigência automática.
+
+| Cenário | Evidência observada |
+| --- | --- |
+| Rejeição e detecção exata | `connection/rejected.png`, `flow.log`: 1.0.6b7, hash e botão Review installation antes de consultar o catálogo. |
+| Revisão e download real | `connection/review.txt`: projeto E8eHF2Yl, versão qUDRhHla, JAR de 613.537 bytes e SHA-512 idêntico. Diário APPLIED. |
+| Servidores | `queue/servers.txt`: Tracks+ ausente, versão do servidor 1.0.6b7; Ultimate Factory 2.2.4 atendido, em seção separada. |
+| Fila | `queue/review.txt`, `flow.log`: revisão e instalação de um arquivo; diário APPLIED. |
+| Retorno após reiniciar | Ambos os `passed.txt` registram mundo minecraft:overworld, chunk carregado, conexão com Tracks+ 1.0.6b7 e 161 ticks. O log do servidor confirma os dois logins às 02:12:03 e 02:13:42. |
+
+Cada cliente começou com 177 JARs. Recalculamos os SHA-512 após os logins: os 177 permanecem idênticos e apenas `tracks_plus-1.0.6b7.jar` foi adicionado (178 JARs). O SHA-256 do candidato NeoForge 21.1.268, idêntico nos três ambientes e no build, é `6e1af2f4b1090fc599b3c54d5f050d1246fa6c64452d3bf787403b510d49a37c`. Às 02:16:39, encerramos graciosamente o servidor do ensaio, com salvamento de todas as dimensões e liberação da porta.
+
+A matriz local (`build/exact-matrix.log` e os XML JUnit dos quatro alvos) apresentou 992 aprovados, 27 ignorados, zero falhas e zero erros. Os testes gráficos de recuperação desta rodada são do NeoForge 21.1.268; não homologam o mesmo fluxo de tela nas demais plataformas. Revisão independente anterior à retomada sem achados acionáveis. O teste foi feito diretamente pelo Java, sem novo ensaio de reabertura pelo Prism ou login online. A versão local continua com o número da base beta.3, mas **não é o artefato beta.3 publicado**. Não houve commit, publicação nem alteração no servidor externo.
+
 ## V13 — Servidores salvos em 30/12/2026
 
 A [automação do cliente](../mod/src/smoke/java/dev/mcmoddownloader/smoke/ServersSmoke.java) usa a lista salva de uma instância descartável, pelo caminho **Gerenciador → Servidores**. O servidor dedicado de F0 usa a porta `127.0.0.1:25585` e um mundo separado. O cliente e o servidor usam classes de desenvolvimento, Minecraft 1.21.1 e NeoForge 21.1.269. O consentimento do ensaio é restrito ao arquivo real do Create 6.0.10 com projeto `LNytGWDc`, versão `UjX6dr61` e SHA-512 fixo.

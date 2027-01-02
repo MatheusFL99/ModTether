@@ -230,6 +230,28 @@ class InstallationTest {
         assertEquals("NONE", Swap.status(game));
     }
 
+    @Test void catalogOnlyUsesLoadedWrappersForUnchangedAdditiveQueues() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue("4".equals(dev.mcmoddownloader.core.BuildPlatform.FML_VERSION));
+        Files.delete(old);
+        var wrapper = Files.writeString(game.resolve("mods/library wrapper.jar"), "loaded opaque archive");
+        var local = new ModInventory(Map.of("minecraft", TARGET.minecraft(), "neoforge", TARGET.loaderVersion(),
+                "visual", "1", "wrapped", "2"));
+        var baseline = NeoForgeBaseline.capture(game, local, List.of());
+        var catalog = catalogProvider(jar("tracks", "1.0.6b7"), "Tracks", null);
+        var selected = catalog.identify(hash).artifact();
+        var owners = Map.of("visual", visual);
+        var queue = List.of(new Installation.Selection(selected, null));
+        var before = Swap.snapshot(game);
+        assertThrows(IOException.class, () -> Installation.reviewCatalog(game, catalog, queue, local, owners, owners.keySet()));
+        assertThrows(IOException.class, () -> Installation.reviewCatalog(game, catalog,
+                List.of(new Installation.Selection(selected, "visual")), local, owners, owners.keySet(), baseline));
+        var plan = Installation.reviewCatalog(game, catalog, queue, local, owners, owners.keySet(), baseline);
+        assertEquals(hash, Swap.sha512(plan.prepare(null).resolve("server.jar")));
+        assertEquals(before, Swap.snapshot(game));
+        Files.writeString(wrapper, "changed after startup");
+        assertThrows(IOException.class, () -> Installation.reviewCatalog(game, catalog, queue, local, owners, owners.keySet(), baseline));
+    }
+
     @Test void missingChannelRecoveryPreservesLoadedWrappersAndRechecksTheirHashes() throws Exception {
         org.junit.jupiter.api.Assumptions.assumeTrue("4".equals(dev.mcmoddownloader.core.BuildPlatform.FML_VERSION));
         Files.delete(old);

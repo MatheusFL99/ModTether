@@ -56,7 +56,8 @@ final class InstallScreen extends PlatformScreen {
         this.downloads = downloads;
         this.selected = List.copyOf(choices);
         start(new FutureTask<>(() -> Installation.reviewCatalog(LoadedMods.gameDirectory(), new Modrinth(),
-                selected.stream().map(Choice::selection).toList(), LoadedMods.snapshot(), LoadedMods.files(), LoadedMods.directIds())));
+                selected.stream().map(Choice::selection).toList(), LoadedMods.snapshot(), LoadedMods.files(),
+                LoadedMods.directIds(), LoadedMods.baseline())));
     }
 
     InstallScreen(Screen parent, String missingId, Modrinth.Release release) {

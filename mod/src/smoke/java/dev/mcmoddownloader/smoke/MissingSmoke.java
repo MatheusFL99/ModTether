@@ -71,6 +71,14 @@ final class MissingSmoke {
             var missing = Component.translatable("neoforge.network.negotiation.failure.missing.server.client");
             var mod = "neoforge.network.negotiation.failure.mod";
             data = new HashMap<>();
+            if (mode.equals("tracks")) {
+                data.put(ResourceLocation.parse("tracks:sync"), Component.translatable(mod, "Create Tracks+", missing));
+                original = new ModMismatchDisconnectedScreen(title, reason, data);
+                client.setScreen(original);
+                DiagnosticSmoke.press(client, text("find"));
+                stage++;
+                return;
+            }
             data.put(ResourceLocation.parse("create_high_seas:engine_state"), Component.translatable(mod, "Create High Seas", missing));
             data.put(ResourceLocation.parse("create_submarine:alarm_configure"), Component.translatable(mod, "Create Deep Seas", missing));
             data.put(ResourceLocation.parse("create_submarine:second"), Component.translatable(mod, "Create Deep Seas", missing));
@@ -87,6 +95,16 @@ final class MissingSmoke {
         var message = client.screen.getNarrationMessage().getString();
         if (stage == 1) {
             if (message.contains(text("searching").getString())) return;
+            if (mode.equals("tracks")) {
+                if (!message.contains("Create: Tracks+") || !message.contains("tracks_plus-")) throw new AssertionError(message);
+                client.screen.onClose();
+                DiagnosticSmoke.press(client, text("details"));
+                if (client.screen != original) throw new AssertionError("Original mismatch not restored");
+                LogUtils.getLogger().info("Tracks smoke: found Create: Tracks+ and restored original without downloading");
+                stage = 4;
+                client.stop();
+                return;
+            }
             if (!message.contains("Create Deep Seas [BETA]") || !message.contains("create_submarine-")) throw new AssertionError(message);
             if (mode.equals("install") && !message.contains("create_submarine-3.4.8.jar")) {
                 DiagnosticSmoke.press(client, text("older"));

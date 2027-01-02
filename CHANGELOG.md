@@ -2,6 +2,21 @@
 
 All notable changes are documented here. Versions follow [Semantic Versioning](https://semver.org/); pre-release builds use beta.N until the first stable release.
 
+## [0.1.0-beta.4] - 2027-01-02
+
+### Added
+- Publish a bounded, optional server reference inventory with mod IDs, exact loaded versions and available SHA-512 hashes. Keep it separate from administrator-declared requirements; exclude protected or explicitly excluded, optional, client-only and server-only IDs.
+- On NeoForge 1.21.1, match missing-channel rejections to the inventory from the same connection attempt and offer direct installation review of the exact file. If no exact file identity is available, retain the previous name-search flow.
+- Show observed missing mods and their exact reference versions separately from administrator requirements in the Servers manager.
+
+### Fixed
+- Match Modrinth names containing colons and plus signs, including Create: Tracks+.
+- Allow reviewed additive downloads in large FML 4 modpacks using the verified startup inventory, while retaining strict checks for replacements and existing files.
+
+### Validation
+- Create+ Beta 2 local lab: two independent clients recovered Create Tracks+ 1.0.6b7 through direct rejection recovery and the manager queue. Each preserved all 177 original JARs, verified the exact SHA-512 and joined the local world after reopening.
+- The reference inventory does not make every server mod mandatory. Players still review and confirm downloads. Channel recovery is specific to NeoForge 1.21.1.
+
 ## [0.1.0-beta.3] - 2027-01-01
 
 ### Added
@@ -41,6 +56,7 @@ First public beta of ModTether (formerly MC Mod Downloader).
 - CurseForge intentionally hidden pending independent validation.
 - Prior local functional checks do not guarantee compatibility with all modpacks or authenticated servers.
 
+[0.1.0-beta.4]: docs/releases/v0.1.0-beta.4.md
 [0.1.0-beta.3]: docs/releases/v0.1.0-beta.3.md
 [0.1.0-beta.2]: https://github.com/MatheusFL99/ModTether/releases/tag/v0.1.0-beta.2
 [0.1.0-beta.1]: https://github.com/MatheusFL99/ModTether/releases/tag/v0.1.0-beta.1
