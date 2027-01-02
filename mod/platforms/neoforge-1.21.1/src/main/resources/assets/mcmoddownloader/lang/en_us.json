@@ -1,5 +1,6 @@
 {
   "mcmoddownloader.recovery.title": "Missing mod on connection",
+  "mcmoddownloader.recovery.exact": "Server version: %s",
   "mcmoddownloader.recovery.explain": "The server requires channels from this mod but did not specify a version. Search Modrinth by name and choose your modpack’s version.",
   "mcmoddownloader.recovery.related": "Also reported by the server: %s. One file may include several mods.",
   "mcmoddownloader.recovery.other": "Show another mod (%s of %s)",
@@ -64,6 +65,10 @@
   "mcmoddownloader.manager.profile_platform": "This profile uses another version of Minecraft or the mod loader. Use a compatible instance to compare or edit it.",
   "mcmoddownloader.manager.profile_error": "Could not open or save this profile. Check the server address, profile file and instance permissions. Reopen the profile to try again.",
   "mcmoddownloader.manager.server_summary": "Requirements • %s   Differences • %s",
+  "mcmoddownloader.manager.server_rejected_summary": "Missing mods in the last connection attempt • %s",
+  "mcmoddownloader.manager.server_rejected_explain": "The last connection to this address was rejected because these mods were missing. This observation is kept for this session. Refresh checks the published list and does not retry the connection.",
+  "mcmoddownloader.manager.server_rejected_unknown": "Missing in the last attempt • server version unknown",
+  "mcmoddownloader.manager.server_declared_scope": "The published list contains only requirements declared by the server administrator. Other mods may be required during connection.",
   "mcmoddownloader.manager.server_unknown": "Not verified",
   "mcmoddownloader.manager.server_platform_mismatch": "Different platforms. Sync is unavailable.\n\nServer • Minecraft %s, %s\nClient • Minecraft %s, %s",
   "mcmoddownloader.manager.server_empty": "The server published an empty list of required mods.",

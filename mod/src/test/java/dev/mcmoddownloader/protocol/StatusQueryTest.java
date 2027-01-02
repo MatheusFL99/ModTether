@@ -3,6 +3,7 @@ package dev.mcmoddownloader.protocol;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.mcmoddownloader.core.Manifest;
+import dev.mcmoddownloader.core.ServerInventory;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -21,6 +22,35 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 class StatusQueryTest {
+    @Test void receivesReferenceVersionsWithoutPromotingThemToRequirements() throws Exception {
+        var manifest = new Manifest("1.21.1", "21.1.269", List.of());
+        var tracks = new ServerInventory.Entry("tracks", "Create Tracks+", "1.0.6b7", "a".repeat(128));
+        String status = "{\"description\":\"reference\",\"mcmoddownloader\":" + manifest.encode()
+                + ",\"mcmoddownloader_inventory\":" + ServerInventory.encode(List.of(tracks)) + "}";
+        try (var server = responder(response(status)); var query = new StatusQuery()) {
+            assertTrue(query.query(server.address(), "localhost", 25565, 767).orElseThrow().requirements().isEmpty());
+            assertEquals(java.util.Map.of("tracks", tracks), query.inventory());
+            assertTrue(query.hashes().isEmpty());
+        }
+        String orphan = status.replace("\"mcmoddownloader\":" + manifest.encode() + ",", "");
+        try (var server = responder(response(orphan)); var query = new StatusQuery()) {
+            assertThrows(IOException.class, () -> query.query(server.address(), "localhost", 25565, 767));
+        }
+    }
+
+    @Test void rejectsInventoryThatDisagreesWithDeclaredVersionsOrHashesOrLoaderIds() throws Exception {
+        var manifest = new Manifest("1.21.1", "21.1.269", List.of(new Manifest.Requirement("tracks", "Create Tracks+", "1.0.6b7")));
+        for (var entry : List.of(new ServerInventory.Entry("tracks", "Create Tracks+", "1.0.6b6", "a".repeat(128)),
+                new ServerInventory.Entry("tracks", "Create Tracks+", "1.0.6b7", "b".repeat(128)),
+                new ServerInventory.Entry("invalid-id", "Invalid", "1", ""))) {
+            String status = "{\"description\":\"reference\",\"mcmoddownloader\":" + manifest.encode()
+                    + ",\"mcmoddownloader_sha512\":{\"tracks\":\"" + "a".repeat(128) + "\"}"
+                    + ",\"mcmoddownloader_inventory\":" + ServerInventory.encode(List.of(entry)) + "}";
+            try (var server = responder(response(status)); var query = new StatusQuery()) {
+                assertThrows(IOException.class, () -> query.query(server.address(), "localhost", 25565, 767));
+            }
+        }
+    }
     private static final String VANILLA = "{\"description\":{\"text\":\"Original MOTD\"},\"version\":{\"name\":\"1.21.1\",\"protocol\":767}}";
 
     @Test void negotiatesModernExtensionAndReadsLegacyServers() throws Exception {

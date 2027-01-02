@@ -2,6 +2,22 @@
 
 Consulte os [requisitos](../requisitos.md) para o comportamento esperado e o [roteiro](../roteiro.md) para o estado da implementação.
 
+## Inventário de referência em 02/01/2027
+
+O servidor publica o campo opcional `mcmoddownloader_inventory` junto com o manifesto no status público. [ServerInventory](../../mod/core/src/main/java/dev/mcmoddownloader/core/ServerInventory.java) valida cada ID, nome e versão com as regras de `Manifest.Requirement`. Entram apenas mods com arquivo físico conhecido e metadados representáveis. Os IDs protegidos e os classificados como `exclude`, `optional`, `client_only` ou `server_only` ficam de fora. O servidor calcula o SHA-512 uma vez por caminho ao iniciar. Uma falha de leitura deixa a versão disponível sem hash. Arquivos e caminhos locais não são publicados.
+
+O esquema 1 contém `data` em Base64 sem compressão. A sequência binária usa a ordem de bytes de `DataOutputStream`, um byte de presença de nomes, contagem de hashes e respectivos valores de 64 bytes, contagem de entradas e, por entrada, ID, nome opcional e versão em `writeUTF`, seguidos do índice do hash. Contagens e índices são inteiros de 16 bits sem sinal. O índice 65535 significa ausência de hash. Limites de 512 entradas, 512 hashes e 32.768 bytes antes do Base64. O status inteiro continua limitado a 32.767 caracteres. O servidor prioriza os manifestos e hashes declarados, tenta o inventário com e sem nomes e omite a extensão se não couber.
+
+O cliente valida a plataforma e a coerência dos dados sobrepostos antes de usar a referência. A recuperação por canais está disponível nos dois patches NeoForge 1.21.1. `ConnectionFailures` conserva a referência apenas durante a tentativa. A rejeição seleciona os IDs ausentes e descarta o restante. A consulta de Servidores usa um novo inventário para os IDs observados no mesmo endereço e porta. A revisão por hash reutiliza a instalação de requisitos exatos. Somente a confirmação do jogador permite baixar o lote.
+
+## Create Tracks+ no NeoForge 1.21.1
+
+Sem hash, a busca por nome compara os títulos da primeira página do Modrinth tratando dois-pontos como espaço e agrupando espaços consecutivos. Preserva o sinal de mais e exige um único candidato. O título permite apresentar versões. A validação do ID direto continua obrigatória nesse fluxo manual.
+
+Em filas só de adições, o gerenciador também pode usar o inventário capturado pelo FML 4 na inicialização. A verificação compara a pasta, os hashes, os IDs e as origens com o estado carregado antes de considerar JARs sem associação direta. Se houver uma substituição no lote, continua exigida a correspondência estrita dos arquivos. Sem inventário capturado, permanece o fluxo estrito.
+
+`ConnectionFailures` associa rejeições estruturadas à tentativa iniciada pelo diagnóstico. Guarda em memória até 128 endereços com porta e até 64 IDs por rejeição. Outra rejeição com lista vazia ou uma entrada bem-sucedida limpa o registro do endereço. As observações de rejeição, isoladamente, não fornecem versão, hash ou autorização para instalar. Quando disponível, o inventário de referência da tentativa ou da nova consulta a Servidores informa a versão e o hash; a confirmação do jogador continua obrigatória.
+
 ## Recuperação por canais e reinício pelo Prism em 31/12/2026
 
 Nos dois alvos FML 4, o mixin cliente `MismatchAccessor` expõe os componentes de rejeição ao [tratador](../../mod/platforms/neoforge-1.21.1/src/fml4/java/dev/mcmoddownloader/client/MissingChannels.java). Apenas a chave estruturada de ausência no cliente produz sugestões para IDs ausentes. O nome exibido serve para a busca consentida. A tela exige correspondência única de título na página consultada, tolerando sufixos de pré-lançamento. A revisão exige projeto e arquivo confirmados pelo Modrinth, sem substituições. Antes de agendar, verifica o ID direto do JAR e as dependências. O inventário aditivo valida coordenadas JarJar afetadas, inclusive descendentes, e recusa troca de bibliotecas existentes ou seleção ambígua.

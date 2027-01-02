@@ -11,7 +11,7 @@ import java.util.Set;
 
 /**
  * Local, immutable evidence captured from a successfully loading NeoForge 4 client.
- * Used only for additive server synchronization. No server or catalog data can
+ * Used only for additions from server synchronization or the catalog. No server or catalog data can
  * supply the inventory, dependency graph, or hashes.
  */
 public final class NeoForgeBaseline {

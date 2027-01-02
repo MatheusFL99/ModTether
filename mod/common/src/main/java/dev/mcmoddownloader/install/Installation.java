@@ -199,8 +199,15 @@ public final class Installation {
 
     public static Installation reviewCatalog(Path game, Modrinth provider, List<Selection> selected,
             ModInventory inventory, Map<String, Path> owners, Set<String> direct) throws IOException {
+        return reviewCatalog(game, provider, selected, inventory, owners, direct, null);
+    }
+
+    public static Installation reviewCatalog(Path game, Modrinth provider, List<Selection> selected,
+            ModInventory inventory, Map<String, Path> owners, Set<String> direct, NeoForgeBaseline baseline) throws IOException {
         boolean external = selected != null && selected.stream().anyMatch(item -> item != null && item.source() != null);
-        return reviewCatalog(game, provider, external ? new CurseForge() : null, selected, inventory, owners, direct);
+        boolean additive = selected != null && selected.stream().allMatch(item -> item != null && item.replaceId() == null);
+        return reviewCatalog(game, provider, external ? new CurseForge() : null, selected, inventory, owners, direct,
+                additive ? baseline : null, Map.of());
     }
 
     /** A rejected channel identifies an absent ID, but supplies no trusted internal version. */

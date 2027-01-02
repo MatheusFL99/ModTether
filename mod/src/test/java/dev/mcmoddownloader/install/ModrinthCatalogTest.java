@@ -23,6 +23,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class ModrinthCatalogTest {
+    @Test void missingTitleAllowsSubtitleSeparatorsButPreservesPlusAndRejectsAmbiguity() throws Exception {
+        var tracks = project("Plain");
+        tracks.addProperty("title", "Create: Tracks");
+        var plus = project("Plus");
+        plus.addProperty("title", "Create: Tracks+");
+        searchHits(tracks, plus);
+        assertEquals("Plus", provider().findMissingProject("Create Tracks+").orElseThrow().id());
+        searchHits(tracks);
+        assertTrue(provider().findMissingProject("Create Tracks+").isEmpty());
+        var other = project("Other");
+        other.addProperty("title", "Create Tracks+ [Beta]");
+        searchHits(plus, other);
+        assertTrue(provider().findMissingProject("Create Tracks+").isEmpty());
+    }
+
     @TempDir Path temp;
     private final Map<String, JsonElement> responses = new HashMap<>();
     private final List<URI> requests = new ArrayList<>();

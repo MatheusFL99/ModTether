@@ -4,7 +4,7 @@ Em 29/12/2026, no Windows 11, o cliente de laboratório instalou Create 6.0.10 a
 
 ## Recuperação após rejeição
 
-O [fluxo do jogador](../mod/README.md#quando-a-conexão-já-foi-recusada) complementa o diagnóstico anterior ao login. Não é necessário mudar o servidor para buscar por nome. A versão exata e o retorno guiado ao servidor continuam dependendo do manifesto.
+O [fluxo do jogador](../mod/README.md#quando-a-conexão-já-foi-recusada) complementa o diagnóstico anterior ao login. No NeoForge 1.21.1, com o inventário de referência nos dois lados, uma rejeição por canais permite recuperar a versão exata sem regra administrativa para o mod. A revisão usa o SHA-512 anunciado, valida o arquivo e sua versão e registra a oferta de retorno após reiniciar. Servidores sem esse recurso ainda permitem a busca por nome usada nos ensaios anteriores.
 
 Para V01a, com o [laboratório da F1](../mod/README.md) preparado, execute `./mod/gradlew.bat -p mod --offline --console=plain -PmissingSmoke :neoforge-1.21.1-268:runClient`. O [ensaio](../mod/src/smoke/java/dev/mcmoddownloader/smoke/MissingSmoke.java) requer rede para o Modrinth, usa canais simulados na tela real, abre a revisão e cancela antes de baixar. O teste opcional de metadados usa `build/create_submarine-3.4.9-lab.jar` da [versão TGyEQUI8](https://modrinth.com/mod/create-deep-seas/version/TGyEQUI8), fora do Git.
 

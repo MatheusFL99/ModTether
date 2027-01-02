@@ -1,5 +1,6 @@
 {
   "mcmoddownloader.recovery.title": "Mod ausente na conexão",
+  "mcmoddownloader.recovery.exact": "Versão no servidor: %s",
   "mcmoddownloader.recovery.explain": "O servidor exige canais deste mod, mas não informou a versão. Busque pelo nome no Modrinth e escolha a versão do seu modpack.",
   "mcmoddownloader.recovery.related": "Também informado pelo servidor: %s. Um único arquivo pode incluir vários mods.",
   "mcmoddownloader.recovery.other": "Ver outro mod (%s de %s)",
@@ -64,6 +65,10 @@
   "mcmoddownloader.manager.profile_platform": "Este perfil é de outra versão de Minecraft ou do loader. Abra a instância compatível para comparar ou editar.",
   "mcmoddownloader.manager.profile_error": "Não foi possível abrir ou salvar o perfil. Confira o endereço, o arquivo de perfil e as permissões da instância. Reabra o perfil para tentar novamente.",
   "mcmoddownloader.manager.server_summary": "Requisitos • %s   Diferenças • %s",
+  "mcmoddownloader.manager.server_rejected_summary": "Mods ausentes na última tentativa de conexão • %s",
+  "mcmoddownloader.manager.server_rejected_explain": "A última conexão com este endereço foi rejeitada pela ausência destes mods. Esta observação fica salva nesta sessão. Atualizar consulta a lista publicada e não tenta conectar novamente.",
+  "mcmoddownloader.manager.server_rejected_unknown": "Ausente na última tentativa • versão do servidor desconhecida",
+  "mcmoddownloader.manager.server_declared_scope": "A lista publicada contém apenas os requisitos declarados pelo administrador do servidor. Outros mods podem ser exigidos durante a conexão.",
   "mcmoddownloader.manager.server_unknown": "Sem verificação",
   "mcmoddownloader.manager.server_platform_mismatch": "Plataformas diferentes. A sincronização está indisponível.\n\nServidor • Minecraft %s, %s\nCliente • Minecraft %s, %s",
   "mcmoddownloader.manager.server_empty": "O servidor publicou uma lista vazia de mods obrigatórios.",

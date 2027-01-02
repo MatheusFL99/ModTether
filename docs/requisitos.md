@@ -13,6 +13,8 @@
 
 ### Recuperação após rejeição em R03
 
+Quando o servidor publicar um inventário compatível, cruzar somente os IDs ausentes apontados pelo NeoForge com os dados da mesma tentativa. Mostrar a versão automaticamente e permitir revisar o arquivo por SHA-512, sem busca por nome ou escolha de versão. A presença de um mod no inventário não basta para recomendar instalação. Preservar o consentimento para consultar o provedor e a confirmação separada antes do download.
+
 No NeoForge 1.21.1, agrupar canais ausentes no cliente por ID, preservar o erro original e permitir buscar, escolher a versão e instalar na instância atual. Sem versão confirmada pelo servidor, distinguir o resultado do catálogo de uma exigência exata. Oferecer reinício opcional da mesma instância pelo Prism Launcher após concluir a instalação.
 
 ## Fluxo proposto para a primeira versão

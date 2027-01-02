@@ -73,6 +73,10 @@ A fixação protege as operações deste mod. Edições externas podem trocar o 
 
 ### Comparar com um servidor salvo
 
+A lista publicada mostra os requisitos que o administrador declarou. Um servidor pode exigir outros mods durante a conexão. No NeoForge 1.21.1, se uma tentativa pelo diagnóstico falhar por canais ausentes, **Servidores** também mostra os nomes e IDs detectados naquele endereço e porta durante a sessão. Entrar com sucesso limpa o aviso. Reconsultar o status não testa a conexão.
+
+Com o ModTether atualizado nos dois lados, **Servidores** cruza os IDs ausentes da última rejeição com o inventário atual do servidor. Quando todos têm arquivo identificado e as exigências declaradas já estão atendidas, é possível revisar as adições nessa tela. Se o inventário estiver indisponível, a versão aparece como desconhecida.
+
 1. Salve o servidor na lista do modo multijogador. Abra **Gerenciador → Servidores** e selecione o nome. A consulta usa o status do servidor. Seu inventário permanece no cliente.
 2. Confira o total de requisitos e diferenças. A tela mostra primeiro o que falta ou precisa de troca e depois as versões que já conferem. Quando houver os dois grupos, alterne **Só diferenças** e **Ver todos**. **Reconsultar** busca um novo resultado. **Voltar** mostra na lista o resumo da última consulta enquanto o gerenciador estiver aberto.
 3. Se houver diferenças, use **Consultar Modrinth e revisar** para conferir o lote. O aviso informa os dados enviados ao catálogo. **Cancelar** na revisão retorna à comparação sem transferir arquivos. Para confirmar, siga as [instruções de instalação](#instalação-pelo-modrinth). Uma versão fixada continua protegida.
@@ -92,6 +96,8 @@ flywheel=client_only
 
 Confirme a necessidade nos dois lados antes de publicar. A regra `exclude` registra uma exceção administrativa. Também são aceitos `optional`, `client_only`, `server_only` e `unknown`. Sem arquivo, a lista de requisitos é vazia. IDs sem regra, ausentes ou com confirmação de outra versão ficam fora da lista. Confira os motivos no log. Uma regra inválida torna o diagnóstico indisponível. A lista é pública para quem consultar o status do servidor.
 
+**Visibilidade do inventário.** Mesmo sem regras manuais, o servidor também publica uma referência dos mods identificáveis em arquivos locais. Quem consultar o status poderá ler IDs, versões, nomes quando houver espaço e hashes SHA-512 disponíveis. Para omitir um ID, use `id_do_mod=exclude`. As classificações `optional`, `client_only` e `server_only` também o omitem. A configuração vale por ID. Outros IDs do mesmo JAR podem compartilhar seu hash. A presença no inventário não torna o mod obrigatório.
+
 Ao entrar pela lista de servidores ou pela conexão direta, o cliente compara localmente os requisitos. Sem extensão ou sem diferenças, o login continua. Em caso de falha, é possível cancelar ou tentar entrar sem verificação. Quick Play e transferências automáticas ficam fora desse caminho.
 
 ## Instalação pelo Modrinth
@@ -100,8 +106,8 @@ Ao entrar pela lista de servidores ou pela conexão direta, o cliente compara lo
 
 No NeoForge 1.21.1, se faltarem canais de um mod ausente no cliente, o ModTether mostra o nome informado pelo servidor. Vários nomes podem pertencer ao mesmo arquivo. Por exemplo, **Create Deep Seas** e **Create High Seas** fazem parte do mesmo JAR do Deep Seas 3.4.9.
 
-1. Clique em **Buscar no Modrinth**. O jogo consulta o nome exibido. **Erro original** volta aos detalhes do NeoForge.
-2. Confira o autor e escolha a versão usada pelo seu pack. A rejeição por canal não informa a versão exata. **Revisar instalação** envia hashes locais ao Modrinth para verificar dependências.
+1. Se o ID ausente estiver no inventário recebido nesta tentativa, confira a versão do servidor. Com SHA-512 disponível, clique em **Revisar instalação** para localizar o arquivo exato no Modrinth sem escolher uma versão. A revisão envia o hash exigido e hashes locais ao Modrinth para verificar dependências. **Erro original** volta aos detalhes do NeoForge.
+2. Sem a identificação do arquivo, use **Buscar no Modrinth** e confira o autor e a versão antes de revisar. Por exemplo, `Create Tracks+` aparece como `Create: Tracks+`. A busca manual pode ser necessária em servidores antigos ou quando o inventário ultrapassa o espaço disponível no status.
 3. Confira os arquivos e clique em **Baixar e instalar**. A instalação só adiciona arquivos e exige que o JAR escolhido forneça o ID ausente. Se a busca for ambígua ou falhar, confira o projeto com o administrador.
 4. Escolha **Reiniciar pelo Prism** para fechar o jogo e solicitar a reabertura da mesma instância após a instalação. O launcher pode encerrar junto do jogo; o auxiliar reabre a instância somente se o executável verificado não mudou. Se o botão não aparecer ou a reabertura falhar, aguarde a conclusão e reabra a instância manualmente. Tente entrar novamente no servidor.
 

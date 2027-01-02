@@ -1,6 +1,10 @@
 # Roteiro de desenvolvimento
 
-**Estado atual** — Create+ Beta 2 entrou no [mundo de laboratório](fase-3.md#create-em-servidor-dedicado-local) após instalar Deep Seas 3.4.8 e reiniciar pelo Prism. A [beta.3](releases/v0.1.0-beta.3.md) está preparada localmente. A matriz dos quatro alvos passou com 936 aprovações e 26 testes ignorados. O menu passou em cinco resoluções no Create+. Acompanhe a [matriz remota da beta.3](https://github.com/MatheusFL99/ModTether/actions/workflows/platform-matrix.yml?query=branch%3Arelease%2Fmodtether-beta.3) na revisão contra main. A publicação depende do aceite e de uma tag autorizada. **Desenvolvimento:** A [avaliação da F6.7](fase-6.md#resultado-e-decisão-da-f67) foi concluída. Forge ainda não está disponível. O próximo passo é a F6.8 com os quatro alvos atuais. [F6 em andamento](fase-6.md) com [homologação funcional local](fase-6.md#homologação-funcional-local) do Minecraft 26.1.2 com NeoForge 26.1.2.130 e Java 25. O [Fabric Loader 0.20.1](fase-6.md#homologação-funcional-do-fabric) passou pela homologação local em Minecraft 1.21.1. Os três alvos NeoForge continuam na regressão. Explorar usa apenas o Modrinth. A pedido do usuário, o CurseForge fica oculto e V14 permanece pendente, sem bloquear os perfis. Consulte o [histórico](historico.md).
+**Inventário automático (02/01/2027)** — [Identificação automática da versão](fase-4.md#identificação-automática-da-versão-em-02012027) concluída localmente: 196 referências, apenas uma exigência administrativa, duas instalações exatas de Tracks+ e duas entradas no mundo. Matriz dos quatro alvos: 992 aprovados, 27 ignorados. A beta.3 publicada não contém essas mudanças. A beta.4 foi autorizada para publicação e a matriz final passou localmente; pendem PR/CI, merge, tag e verificação da release. Sem deploy.
+
+**Correção local após a preparação da beta.3** — [Create+ completo em servidor local](fase-4.md#create-completo-em-servidor-local) aprovado na recuperação, fila e aba Servidores. O JAR de teste mantém a versão da base. As duas instalações permitiram entrar no mundo após reiniciar. O servidor externo ficou fora do ensaio.
+
+**Estado atual** — Create+ Beta 2 entrou no [mundo de laboratório](fase-3.md#create-em-servidor-dedicado-local) após instalar Deep Seas 3.4.8 e reiniciar pelo Prism. A [beta.3](releases/v0.1.0-beta.3.md) foi publicada em 01/01/2027 ([release](https://github.com/MatheusFL99/ModTether/releases/tag/v0.1.0-beta.3)). A matriz de preparação passou com 936 aprovações e 26 testes ignorados. O menu passou em cinco resoluções no Create+. A [CI da release](https://github.com/MatheusFL99/ModTether/actions/runs/53205332243) passou nos quatro alvos. As correções posteriores permanecem locais. **Desenvolvimento:** A [avaliação da F6.7](fase-6.md#resultado-e-decisão-da-f67) foi concluída. Forge ainda não está disponível. O próximo passo é a F6.8 com os quatro alvos atuais. [F6 em andamento](fase-6.md) com [homologação funcional local](fase-6.md#homologação-funcional-local) do Minecraft 26.1.2 com NeoForge 26.1.2.130 e Java 25. O [Fabric Loader 0.20.1](fase-6.md#homologação-funcional-do-fabric) passou pela homologação local em Minecraft 1.21.1. Os três alvos NeoForge continuam na regressão. Explorar usa apenas o Modrinth. A pedido do usuário, o CurseForge fica oculto e V14 permanece pendente, sem bloquear os perfis. Consulte o [histórico](historico.md).
 
 Use os estados **Pendente**, **Em andamento**, **Bloqueada** e **Concluída**. Ao mudar o estado, atualize o resumo acima e vincule a evidência no [histórico](historico.md). As referências R e V apontam para [requisitos](requisitos.md) e [validação](validacao.md).
 
@@ -36,6 +40,7 @@ Se a consulta não funcionar antes da rejeição, registrar o bloqueio e as alte
 ## F2 — Diagnóstico
 
 - [x] Publicar manifesto versionado no status preservando a descrição do servidor.
+- [x] Publicar inventário de referência opcional e identificar versão/hash exatos de IDs ausentes após rejeição, sem criar exigências automáticas. [Evidências](fase-4.md#identificação-automática-da-versão-em-02012027).
 - [x] Restringir exigências a confirmações bilaterais por versão com exceções administrativas e motivos locais.
 - [x] Comparar no cliente ao entrar, distinguir ausência de extensão de falha e permitir cancelamento.
 - [x] Mostrar ausência, atualização, reversão ou troca sem direção conhecida. Oferecer instruções manuais.
@@ -53,6 +58,8 @@ Se a consulta não funcionar antes da rejeição, registrar o bloqueio e as alte
 - [x] Revalidar a versão carregada e oferecer o retorno ao servidor. Registrar a entrada real no mundo e a [cobertura de V01–V12](fase-3.md).
 
 ## F4 — Gerenciador
+
+- [x] Corrigir a identificação do Create Tracks+, a revisão de adições com JARs sem associação direta e o aviso de ausências por servidor no NeoForge 1.21.1. [Verificação local](fase-4.md#regressão-do-create-tracks).
 
 - [x] Reaplicar a divisão da linha quando o menu do NeoForge reposiciona o botão e restaura a largura original. [Regressão do menu](fase-4.md#regressão-do-menu-no-neoforge).
 - [x] Validar coordenadas dos dois botões no Create+ copiado pelo Prism real antes e depois do redimensionamento.

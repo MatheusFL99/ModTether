@@ -18,6 +18,39 @@ Copie o bloco abaixo para o início de **Registros**. Em uma tarefa somente de l
 
 ## Registros
 
+### 2027-01-02 — Beta.4 — Candidato de release aprovado localmente
+
+- **Objetivo** — publicação da beta.4 autorizada pelo usuário. Consultados AGENTS, coordenar, CONTRIBUTING, índice, roteiro, histórico, notas da beta.3 e workflow de release.
+- **Trabalho** — alteração de modVersion para 0.1.0-beta.4, changelog, [notas de release](releases/v0.1.0-beta.4.md), preservando a implementação do inventário automático e correções de recuperação/fila na branch feat/automatic-server-versions. A base da branch é ancestral da main atual e tem a mesma árvore.
+- **Verificação** — matriz local da versão final: `./mod/gradlew.bat -p mod --offline --console=plain --parallel testMatrix build --continue` passou em 2m47s (`build/beta4-matrix.log`). Quatro alvos e JARs verificados: NeoForge 21.1.269 (305 aprovados, 2 ignorados), 21.1.268 (305/2), 26.1.2.130 (285/22), Fabric 0.20.1 (97/1). Total 992 aprovados, 27 ignorados, zero falhas/erros. O teste funcional Create+ da entrada anterior usou a mesma implementação antes da alteração de versão.
+- **Próximo passo** — revisão via PR e CI, merge somente após aprovação dos quatro alvos, CI pós-merge e workflow da tag anotada. Nenhuma instalação externa ou alteração da VPS nesta publicação.
+
+### 2027-01-02 — Versão automática de mods ausentes — Validação local concluída
+
+- **Objetivo e referências** — retomar a conversa interrompida por limite de créditos: identificar a versão exata na rejeição quando o ModTether está nos dois lados. Consultados AGENTS, coordenar, índice, roteiro, histórico, CONTRIBUTING, requisitos, validação, fases 2–4, contexto técnico e guia do mod.
+- **Trabalho** — preservada a implementação existente na branch `feat/automatic-server-versions`. Inventário de referência opcional com versão e SHA-512, separado das exigências administrativas; integração com a recuperação NeoForge e aba Servidores. A retomada conferiu os arquivos e relatórios, verificou os dois logins que faltavam confirmar, recalculou os hashes dos clientes e encerrou o laboratório. Atualizados [F4](fase-4.md#identificação-automática-da-versão-em-02012027), roteiro e histórico.
+- **Decisão** — nenhum requisito novo apenas pela presença do mod no servidor; cruzar o inventário com os IDs ausentes. Manter revisão e consentimento antes de transferir arquivos e fallback manual para servidores sem inventário.
+- **Evidências** — `build/exact-matrix.log`: build/matriz concluídos, XMLs JUnit: 992 aprovados, 27 ignorados, zero falhas/erros em quatro alvos. A revisão independente da sessão anterior não apontou achados acionáveis. Em `build/tracks-auto/`, a consulta real mostrou 196 referências e um requisito declarado. Duas instalações independentes de Tracks+ 1.0.6b7, recuperação direta e fila, preservaram os 177 JARs originais de cada cliente (178 finais). Ambos entraram no mundo com chunk carregado e 161 ticks; servidor parou graciosamente às 02:16:39.
+- **Limites e próximo passo** — candidato aprovado localmente em Create+ offline (NeoForge 21.1.268), sem nova validação de Prism ou login externo. Não confundir com o binário beta.3 já publicado. Preparar uma nova versão e revisão remota somente mediante autorização. Sem commit, push, PR, tag ou deploy nesta retomada.
+
+### 2027-01-02 — Create+ completo com Tracks+ — Três cenários aprovados localmente
+
+- **Objetivo e referências** — validar a recuperação, a fila e Servidores com rejeição real. Consultados AGENTS, coordenar, índice, roteiro, histórico, validação, guia do mod, contexto técnico, F3 e F4.
+- **Trabalho** — duas cópias independentes do cliente e um servidor dedicado em loopback com Tracks+ 1.0.6b7. Sonda separada e arquivos em `build/tracks-full/`. A revisão de QA conferiu o inventário, as capturas e os recibos até `APPLIED`. Atualizados [F4](fase-4.md#create-completo-em-servidor-local), roteiro e histórico na branch `fix/tracks-server-recovery`. Sem novas alterações no código do produto.
+- **Decisões** — versão de laboratório escolhida por disponibilidade no Modrinth. Ultimate Factory 2.2.4 foi a única exigência declarada. Consulta de hashes do laboratório ao Modrinth autorizada nas duas rodadas. O perfil offline usou o cliente NeoForge 21.1.268 em inglês e inicialização direta pelo Java 21.
+- **Resultados** — a sonda inicial precisou incluir a declaração da classe para compilar. As duas rejeições reais agruparam três canais de Tracks+. Servidores separou a ausência do requisito atendido. Cada instalação acrescentou somente o JAR esperado. Após os reinícios, dois logins confirmados no servidor e no cliente, com chunk carregado e jogador no tick 161. Conferidos novamente os SHA-512 após sair e executado `git diff --check`. Após a retomada, servidor e clientes já estavam encerrados e a porta 25594 estava livre. Sem confirmação de parada graciosa do servidor.
+- **Limites** — não houve acesso ao servidor externo, autenticação online ou teste do reinício pelo Prism nesta rodada. O resultado comprova o comportamento do candidato local no cenário reproduzido.
+
+### 2027-01-01 — Create Tracks+ — Correção local
+
+- **Objetivo e referências** — reproduzir a falha de busca, a interrupção da fila e a divergência em Servidores. Consultados AGENTS, skill coordenar, índice, roteiro, histórico, CONTRIBUTING, requisitos, validação, fases 2 a 4, contexto técnico e guia do mod.
+- **Escopo** — branch `fix/tracks-server-recovery`. Ajustados Modrinth, recuperação, instalação, telas, traduções, testes e [ensaio de F4](fase-4.md#regressão-do-create-tracks). Atualizados guia do mod, contexto técnico e roteiro. O especialista em implementação cuidou de Servidores. A revisão independente apontou a retenção incorreta após rejeição vazia, corrigida e coberta por teste. Segunda revisão sem bloqueios.
+- **Decisões** — aceitar dois-pontos como separador, preservar o sinal de mais e recusar ambiguidade. Permitir inventário de inicialização para filas aditivas no FML 4. Manter indícios de canais por endereço e porta na sessão, separados dos requisitos administrativos. Nenhuma publicação ou alteração no servidor.
+- **Evidências** — o teste gráfico em 21.1.269 parou inicialmente na configuração de acessibilidade. Passou após preparar o laboratório, com consulta real e cancelamento em pt-BR (`build/tracks-smoke-final.log`). A revisão automática bloqueou a consulta em lote com hashes locais. A sonda isolada em 21.1.268 usou respostas públicas gravadas e validou a preparação do Tracks+ 1.0.6b7 nas duas rotas, preservando os arquivos. Não foi executada troca nem login no servidor do relato. A captura da fila não identifica a exceção exata da instância.
+- **Validação** — o wrapper no sandbox não acessou a distribuição. Com cache local autorizado, a primeira matriz compilou 21.1.269 antes da última correção e falhou ao executar o novo teste de limpeza. A repetição de 21.1.269 e Fabric passou (`build/tracks-repeat.log`). O artefato 21.1.268 mantém a versão da base, com SHA-256 `f4494e98d73099bbb5c491ff0c244d92d6dde8891d34ba8a6d5563c918ed0c6e`.
+
+- **Resultado final** — `./mod/gradlew.bat -p mod --offline --console=plain --parallel testMatrix build --continue` passou nos quatro alvos com 959 aprovações, 27 testes ignorados e zero falhas ou erros. Log em `build/tracks-final.log`. Conferidos os dois JSON de idioma, os links adicionados e `git diff --check`. A validação gráfica da aba Servidores com o pack completo permanece pendente.
+
 ### 2027-01-01 — Beta.3 — Entrega para revisão no GitHub
 
 - **Objetivo e referências** — abrir a revisão da beta.3 contra `main` e acompanhar a CI. Consultados AGENTS, índice, roteiro, histórico, CONTRIBUTING, notas da versão e workflow Platform matrix.

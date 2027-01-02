@@ -80,8 +80,8 @@ neoForge {
             if (localModsSmoke != null) systemProperty 'mcmoddownloader.localModsSmoke', localModsSmoke
             if (managerSmoke) systemProperty 'mcmoddownloader.managerSmoke', 'true'
             if (missingSmoke) systemProperty 'mcmoddownloader.missingSmoke', 'true'
-            if (missingFullPackSmoke) {
-                gameDirectory = labFile('createplus-recovery/client')
+            if (missingFullPackSmoke || missingRecoveryMode == 'tracks') {
+                gameDirectory = labFile(missingFullPackSmoke ? 'createplus-recovery/client' : 'tracks-recovery/client')
                 systemProperty 'mcmoddownloader.missingRecoveryMode', missingRecoveryMode
             }
             if (installSmoke) systemProperty 'mcmoddownloader.installSmoke', 'true'
